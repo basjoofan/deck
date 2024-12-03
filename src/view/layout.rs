@@ -1,9 +1,8 @@
 use crate::view::traits::Clickable;
 
-use super::{ActiveTheme, Button, Icon, MenuBar, StyledExt};
+use super::{Button, Icon, MenuBar, Popover, StyledExt};
 use gpui::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, blue,
-    div, green, red, relative, svg,
+    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
 };
 
 pub struct Layout {
@@ -18,24 +17,12 @@ impl Layout {
 }
 
 impl Render for Layout {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().v_flex().child(self.bar.clone()).child(
             div()
                 .v_flex()
                 .gap_2()
-                .child(div().child("Hello, World!").bg(blue()))
-                .child(
-                    div()
-                        .bg(green())
-                        .h_flex()
-                        .justify_center()
-                        .gap_2()
-                        .font_family("Segoe MDL2 Assets")
-                        .child("\u{e921}")
-                        .child("\u{e923}")
-                        .child("\u{e922}")
-                        .child("\u{e8bb}"),
-                )
+                .child(div().child("Hello, World!"))
                 .child(
                     div()
                         .h_flex()
@@ -68,52 +55,18 @@ impl Render for Layout {
                 )
                 .child(
                     div()
-                        // .h_flex()
-                        .flex_none()
+                        .h_flex()
+                        .flex_wrap()
                         .justify_center()
-                        .gap_2()
-                        .p_2()
-                        .child(
-                            svg()
-                                .size_4()
-                                .flex_none()
-                                .path(Icon::Github.path())
-                                .text_color(cx.theme().secondary_foreground)
-                                .bg(red()),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_none()
-                                .flex_shrink_0()
-                                .items_center()
-                                .justify_center()
-                                .bg(blue())
-                                .line_height(relative(1.))
-                                .child("label"),
-                        )
-                        .bg(green()),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_shrink_0()
                         .items_center()
-                        .justify_center()
-                        .bg(blue())
-                        .line_height(relative(1.))
-                        .child("label"),
-                )
-                .child(
-                    div().flex().bg(red()).child(
-                        div()
-                            .flex()
-                            .p_2()
-                            .bg(blue())
-                            .child(div().child("label").bg(green())),
-                        // .child("label"))
-                    ),
+                        .w_full()
+                        .gap_4()
+                        .child(
+                            Popover::new("Popover")
+                                .trigger(Button::new("Button Popover").label("Popover"))
+                                .child("Hello, this is a Popover.")
+                                .child("You can put any content here."),
+                        ),
                 ),
         )
     }

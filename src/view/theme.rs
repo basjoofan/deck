@@ -1,3 +1,4 @@
+use super::Platform;
 use gpui::{
     App, Global, Hsla, Pixels, Rgba, SharedString, Window, WindowAppearance, black, px,
     transparent_black, transparent_white, white,
@@ -15,10 +16,15 @@ impl ActiveTheme for App {
 
 #[derive(Debug, Clone)]
 pub struct Theme {
+    /// The theme mode
     pub mode: ThemeMode,
     pub colors: ThemeColor,
+    /// The font family for the application, default is `.SystemUIFont`.
     pub font_family: SharedString,
+    /// The base font size for the application, default is 16px.
     pub font_size: Pixels,
+    /// Radius for the general elements.
+    pub radius: Pixels,
 }
 
 impl std::ops::Deref for Theme {
@@ -43,19 +49,17 @@ impl From<ThemeMode> for Theme {
             ThemeMode::Light => ThemeColor::light(),
             ThemeMode::Dark => ThemeColor::dark(),
         };
-        let font_size = px(16.);
-        let font_family = if cfg!(target_os = "macos") {
-            ".SystemUIFont".into()
-        } else if cfg!(target_os = "windows") {
-            "Segoe UI".into()
-        } else {
-            "FreeMono".into()
+        let font_family = match Platform::current() {
+            Platform::Mac => ".SystemUIFont".into(),
+            Platform::Windows => "Segoe UI".into(),
+            Platform::Linux => "FreeMono".into(),
         };
         Theme {
             mode,
             colors,
             font_family,
-            font_size,
+            font_size: px(16.),
+            radius: px(6.),
         }
     }
 }

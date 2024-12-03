@@ -1,4 +1,4 @@
-use super::{ActiveTheme, Clickable, Icon, StyledExt};
+use super::{ActiveTheme, Clickable, Icon, Selectable, StyledExt};
 use gpui::{
     App, ClickEvent, Div, ElementId, Hsla, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div,
@@ -13,6 +13,7 @@ pub struct Button {
     label: Option<SharedString>,
     on_click: Option<Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>>,
     variant: Variant,
+    selected: bool,
 }
 
 impl Button {
@@ -24,6 +25,7 @@ impl Button {
             label: None,
             on_click: None,
             variant: Variant::default(),
+            selected: false,
         }
     }
 
@@ -58,6 +60,17 @@ impl Clickable for Button {
     }
 }
 
+impl Selectable for Button {
+    fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    fn is_selected(&self) -> bool {
+        self.selected
+    }
+}
+
 impl RenderOnce for Button {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         self.base
@@ -70,8 +83,11 @@ impl RenderOnce for Button {
             .when(self.label.is_some(), |this| this.h_8().px_4())
             .rounded_lg()
             .bg(self.variant.background(cx))
-            .hover(|this| this.bg(self.variant.hover(cx)))
-            .active(|this| this.bg(self.variant.active(cx)))
+            .when(!self.selected, |this| {
+                this.hover(|this| this.bg(self.variant.hover(cx)))
+                    .active(|this| this.bg(self.variant.active(cx)))
+            })
+            .when(self.selected, |this| this.bg(self.variant.active(cx)))
             .child(
                 div()
                     .h_flex()
