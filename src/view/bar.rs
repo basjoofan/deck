@@ -1,0 +1,309 @@
+use super::{ActiveTheme, Icon, Platform, StyledExt, actions::*};
+use gpui::{
+    App, AppContext, Context, ElementId, Entity, InteractiveElement, IntoElement, Menu, MenuItem,
+    MouseButton, OwnedMenu, ParentElement, Pixels, Render, RenderOnce, SharedString,
+    StatefulInteractiveElement, Styled, TitlebarOptions, Window, WindowControlArea, black, blue,
+    div, green, point, prelude::FluentBuilder, px, red, svg,
+};
+
+const NAME: &str = env!("CARGO_BIN_NAME");
+
+pub struct Bar {
+    menus: Vec<OwnedMenu>,
+}
+
+impl Bar {
+    pub fn new(_: &mut Window, cx: &mut App) -> Entity<Self> {
+        cx.set_menus(vec![
+            Menu {
+                name: NAME.into(),
+                items: vec![
+                    MenuItem::action("About", About),
+                    MenuItem::action("Check for updates...", Check),
+                    MenuItem::Separator,
+                    MenuItem::action("Settings", Settings),
+                    MenuItem::Separator,
+                    MenuItem::action("Quit", Quit),
+                ],
+            },
+            Menu {
+                name: "File".into(),
+                items: vec![
+                    MenuItem::action("New", New),
+                    MenuItem::action("Open...", Open),
+                    MenuItem::Separator,
+                    MenuItem::action("Close", Close),
+                ],
+            },
+            Menu {
+                name: "Help".into(),
+                items: vec![
+                    MenuItem::action("Documentation", Documentation),
+                    MenuItem::action("Report issue", Report),
+                ],
+            },
+        ]);
+        cx.on_action(|_: &Quit, cx: &mut App| {
+            cx.quit();
+        });
+        let menus = cx.get_menus().unwrap_or_default();
+        cx.new(|_| Self { menus })
+    }
+
+    fn on_action_about(&mut self, _: &About, _: &mut Window, _: &mut Context<Self>) {
+        println!("on action about...");
+    }
+
+    fn on_action_settings(&mut self, _: &Settings, _: &mut Window, _: &mut Context<Self>) {
+        println!("on action settings...");
+    }
+
+    pub fn height(window: &mut Window) -> Pixels {
+        (1.75 * window.rem_size()).max(px(34.))
+    }
+
+    pub fn options() -> Option<TitlebarOptions> {
+        Some(TitlebarOptions {
+            title: Some(SharedString::from(NAME)),
+            appears_transparent: true,
+            traffic_light_position: Some(point(px(9.0), px(9.0))),
+        })
+    }
+}
+
+impl Render for Bar {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        println!("render bar...{:?}", cx.theme());
+        println!("render bar...{:?}", cx.theme().background);
+        div()
+            .id("bar")
+            .h_flex()
+            .w_full()
+            .h(Self::height(window))
+            // TODO: use theme color
+            .bg(red())
+            .window_control_area(WindowControlArea::Drag)
+            // Note: On Windows the title bar behavior is handled by the platform implementation.
+            .when(Platform::mac(), |this| {
+                this.on_click(|event, window, _| {
+                    if event.click_count() == 2 {
+                        window.titlebar_double_click();
+                    }
+                })
+                // Magic macOS traffic lights
+                .pl(px(71.))
+            })
+            .when(Platform::linux(), |this| {
+                this.on_click(|event, window, _| {
+                    if event.click_count() == 2 {
+                        window.zoom_window();
+                    }
+                })
+            })
+            .child(div().h_flex().h_full().justify_start().child("left"))
+            .child(div().h_flex().h_full().justify_center().flex_auto())
+            .child(div().h_flex().h_full().justify_end().bg(blue()).when(
+                !window.is_fullscreen(),
+                |this| match Platform::platform() {
+                    Platform::Mac => this.child(WindowControls::new()),
+                    Platform::Linux | Platform::Windows => this.child(WindowControls::new()),
+                },
+            ))
+        // div()
+        // .bg(red())
+        //     .on_action(cx.listener(Self::on_action_about))
+        //     .on_action(cx.listener(Self::on_action_settings))
+        //     .id("bar")
+        //     .child(
+        //         div()
+        //             // .child(
+        //             //     div().flex().items_center().child(
+        //             //         Button::new("menu")
+        //             //             .ghost()
+        //             //             .icon(IconName::Menu)
+        //             //             .popup_menu(|menu, window, cx| {
+        //             //                 menu.submenu("File", window, cx, |menu, _, _| {
+        //             //                     menu.menu("New", Box::new(New))
+        //             //                         .menu("Open", Box::new(Open))
+        //             //                         .separator()
+        //             //                         .menu("Close", Box::new(Close))
+        //             //                 })
+        //             //                 .submenu(
+        //             //                     "Help",
+        //             //                     window,
+        //             //                     cx,
+        //             //                     |menu, _, _| {
+        //             //                         menu.scrollable().menu("About", Box::new(About))
+        //             //                     },
+        //             //                 )
+        //             //             })
+        //             //             .anchor(Corner::TopLeft),
+        //             //     ),
+        //             // )
+        //             .child(format!("{} menus", self.menus.len()))
+        //             .child(
+        //                 div()
+        //                     .flex()
+        //                     .items_center()
+        //                     .justify_end()
+        //                     .px_2()
+        //                     .gap_2()
+        //                     // .child(
+        //                     //     Button::new("settings")
+        //                     //         .ghost()
+        //                     //         .icon(IconName::Settings)
+        //                     //         .popup_menu(
+        //                     //             |menu: gpui_component::popup_menu::PopupMenu,
+        //                     //              window,
+        //                     //              cx| {
+        //                     //                 menu.menu_with_icon(
+        //                     //                     "Settings",
+        //                     //                     IconName::Settings,
+        //                     //                     Box::new(Settings),
+        //                     //                 )
+        //                     //                 .menu_with_icon(
+        //                     //                     "About",
+        //                     //                     IconName::Info,
+        //                     //                     Box::new(About),
+        //                     //                 )
+        //                     //                 .submenu(
+        //                     //                     "Help",
+        //                     //                     window,
+        //                     //                     cx,
+        //                     //                     |menu, _, _| menu.menu("About", Box::new(About)),
+        //                     //                 )
+        //                     //             },
+        //                     //         )
+        //                     //         .anchor(Corner::TopRight),
+        //                     // )
+        //                     // .child(
+        //                     //     Button::new("github")
+        //                     //         .icon(IconName::GitHub)
+        //                     //         .ghost()
+        //                     //         .on_click(|_, _, cx| {
+        //                     //             cx.open_url("https://github.com/longbridge/gpui-component")
+        //                     //         }),
+        //                     // ),
+        //             )
+        //             .text_color(red()),
+        //     )
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Copy)]
+enum WindowControlType {
+    Minimize,
+    Restore,
+    Maximize,
+    Close,
+}
+
+impl WindowControlType {
+    fn icon(&self) -> Icon {
+        match self {
+            WindowControlType::Minimize => Icon::Minimize,
+            WindowControlType::Restore => Icon::Restore,
+            WindowControlType::Maximize => Icon::Maximize,
+            WindowControlType::Close => Icon::Close,
+        }
+    }
+
+    fn area(&self) -> WindowControlArea {
+        match self {
+            WindowControlType::Minimize => WindowControlArea::Min,
+            WindowControlType::Maximize | WindowControlType::Restore => WindowControlArea::Max,
+            WindowControlType::Close => WindowControlArea::Close,
+        }
+    }
+
+    fn invoke(&self, window: &mut Window) {
+        match self {
+            WindowControlType::Minimize => window.minimize_window(),
+            WindowControlType::Restore => window.zoom_window(),
+            WindowControlType::Maximize => window.zoom_window(),
+            WindowControlType::Close => window.remove_window(),
+        }
+    }
+}
+
+#[derive(IntoElement)]
+struct WindowControl {
+    id: ElementId,
+    control: WindowControlType,
+}
+
+impl WindowControl {
+    fn new(id: impl Into<ElementId>, control: WindowControlType) -> Self {
+        Self {
+            id: id.into(),
+            control,
+        }
+    }
+}
+
+impl RenderOnce for WindowControl {
+    fn render(self, window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        let length = Bar::height(window);
+        let icon = svg()
+            .size_4()
+            .flex_none()
+            .path(self.control.icon().path())
+            // TODO: use theme color
+            .text_color(black())
+            .bg(green())
+            // TODO: use theme color
+            .group_hover("", |this| this.text_color(green()));
+        div()
+            .h_flex()
+            .id(self.id)
+            .group("")
+            .justify_center()
+            .content_center()
+            .occlude()
+            .size(length)
+            .child(icon)
+            .bg(green())
+            // TODO: use theme color
+            //.hover(|this| this.bg(self.style.background_hover))
+            // TODO: use theme color
+            //.active(|this| this.bg(self.style.background_hover))
+            // .on_mouse_move(|_, _, cx| cx.stop_propagation())
+            .when(Platform::linux(), |this| {
+                this.on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    self.control.invoke(window);
+                })
+            })
+            .when(Platform::windows(), |this| {
+                this.window_control_area(self.control.area())
+            })
+    }
+}
+
+#[derive(IntoElement)]
+struct WindowControls;
+
+impl WindowControls {
+    fn new() -> Self {
+        Self {}
+    }
+}
+
+impl RenderOnce for WindowControls {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        div()
+            .h_flex()
+            .h_full()
+            .id("window-controls")
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(WindowControl::new("minimize", WindowControlType::Minimize))
+            .child(WindowControl::new(
+                "maximize-or-restore",
+                match window.is_maximized() {
+                    true => WindowControlType::Restore,
+                    false => WindowControlType::Maximize,
+                },
+            ))
+            .child(WindowControl::new("close", WindowControlType::Close))
+    }
+}

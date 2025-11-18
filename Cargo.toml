@@ -1,0 +1,20 @@
+[package]
+name = "deck"
+version = "0.0.1"
+description = "basjoofan application"
+repository = "https://github.com/basjoofan/deck"
+license = "GPL-3.0"
+authors = ["Lamb <lamb@basjoofan.com>"]
+keywords = ["continuous", "test", "http"]
+edition = "2024"
+
+[[bin]]
+name = "basjoofan"
+path = "src/main.rs"
+
+[dependencies]
+gpui = "0.2.2"
+gpui-macros = "0.2.2"
+anyhow = "1"
+rust-embed = { version = "8.8.0", features = ["include-exclude"] }
+strum = { version = "0.27.2", features = ["derive"] }
