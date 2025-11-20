@@ -1,11 +1,11 @@
 use super::{ActiveTheme, Theme};
 use gpui::{AnyView, App, Context, IntoElement, ParentElement, Render, Styled, Window, div};
 
-pub struct Root {
+pub struct Workspace {
     view: AnyView,
 }
 
-impl Root {
+impl Workspace {
     pub fn new(view: AnyView, _: &mut Window, _: &mut Context<Self>) -> Self {
         Self { view }
     }
@@ -22,7 +22,7 @@ impl Root {
     }
 }
 
-impl Render for Root {
+impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let base_size = cx.theme().font_size;
         window.set_rem_size(base_size);

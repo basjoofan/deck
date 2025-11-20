@@ -1,12 +1,10 @@
-use super::{ActiveTheme, Icon, Platform, StyledExt, actions::*};
+use super::{ActiveTheme, Icon, Platform, StyledExt, Workspace, actions::*};
 use gpui::{
     App, AppContext, Context, ElementId, Entity, Hsla, InteractiveElement, IntoElement, Menu,
-    MenuItem, MouseButton, OwnedMenu, ParentElement, Pixels, Render, RenderOnce, SharedString,
-    StatefulInteractiveElement, Styled, TitlebarOptions, Window, WindowControlArea, div, point,
-    prelude::FluentBuilder, px, svg,
+    MenuItem, MouseButton, OwnedMenu, ParentElement, Pixels, PromptLevel, Render, RenderOnce,
+    SharedString, StatefulInteractiveElement, Styled, TitlebarOptions, Window, WindowControlArea,
+    div, point, prelude::FluentBuilder, px, svg,
 };
-
-const NAME: &str = env!("CARGO_BIN_NAME");
 
 pub struct Bar {
     menus: Vec<OwnedMenu>,
@@ -16,7 +14,7 @@ impl Bar {
     pub fn new(_: &mut Window, cx: &mut App) -> Entity<Self> {
         cx.set_menus(vec![
             Menu {
-                name: NAME.into(),
+                name: env!("CARGO_BIN_NAME").into(),
                 items: vec![
                     MenuItem::action("About", About),
                     MenuItem::action("Check for updates...", Check),
@@ -46,12 +44,46 @@ impl Bar {
         cx.on_action(|_: &Quit, cx: &mut App| {
             cx.quit();
         });
+        cx.on_action(|_: &About, cx: &mut App| {
+            match cx.active_window().and_then(|w| w.downcast::<Workspace>()) {
+                Some(workspace) => {
+                    cx.defer(move |cx| {
+                        workspace
+                            .update(cx, |_, window, cx| {
+                                let name = env!("CARGO_BIN_NAME");
+                                let version = env!("CARGO_PKG_VERSION");
+                                let message = format!("{name} {version}");
+                                let detail = option_env!("GIT_COMMIT_SHA").unwrap_or("no sha");
+                                let prompt = window.prompt(
+                                    PromptLevel::Info,
+                                    &message,
+                                    Some(detail),
+                                    &["Copy", "OK"],
+                                    cx,
+                                );
+                                cx.spawn(async move |_, cx| {
+                                    if let Ok(0) = prompt.await {
+                                        let content = format!("{}\n{}", message, detail);
+                                        cx.update(|cx| {
+                                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                                content,
+                                            ));
+                                        })
+                                        .ok();
+                                    }
+                                })
+                                .detach();
+                            })
+                            .expect("Failed to update window");
+                    });
+                }
+                None => {
+                    println!("no active window...");
+                }
+            }
+        });
         let menus = cx.get_menus().unwrap_or_default();
         cx.new(|_| Self { menus })
-    }
-
-    fn on_action_about(&mut self, _: &About, _: &mut Window, _: &mut Context<Self>) {
-        println!("on action about...");
     }
 
     fn on_action_settings(&mut self, _: &Settings, _: &mut Window, _: &mut Context<Self>) {
@@ -64,7 +96,7 @@ impl Bar {
 
     pub fn options() -> Option<TitlebarOptions> {
         Some(TitlebarOptions {
-            title: Some(SharedString::from(NAME)),
+            title: Some(SharedString::from(env!("CARGO_BIN_NAME"))),
             appears_transparent: true,
             traffic_light_position: Some(point(px(9.0), px(9.0))),
         })
