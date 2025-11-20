@@ -1,9 +1,9 @@
 use super::{ActiveTheme, Icon, Platform, StyledExt, actions::*};
 use gpui::{
-    App, AppContext, Context, ElementId, Entity, InteractiveElement, IntoElement, Menu, MenuItem,
-    MouseButton, OwnedMenu, ParentElement, Pixels, Render, RenderOnce, SharedString,
-    StatefulInteractiveElement, Styled, TitlebarOptions, Window, WindowControlArea, black, blue,
-    div, green, point, prelude::FluentBuilder, px, red, svg,
+    App, AppContext, Context, ElementId, Entity, Hsla, InteractiveElement, IntoElement, Menu,
+    MenuItem, MouseButton, OwnedMenu, ParentElement, Pixels, Render, RenderOnce, SharedString,
+    StatefulInteractiveElement, Styled, TitlebarOptions, Window, WindowControlArea, div, point,
+    prelude::FluentBuilder, px, svg,
 };
 
 const NAME: &str = env!("CARGO_BIN_NAME");
@@ -73,15 +73,14 @@ impl Bar {
 
 impl Render for Bar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        println!("render bar...{:?}", cx.theme());
-        println!("render bar...{:?}", cx.theme().background);
         div()
             .id("bar")
             .h_flex()
             .w_full()
             .h(Self::height(window))
-            // TODO: use theme color
-            .bg(red())
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().background)
             .window_control_area(WindowControlArea::Drag)
             // Note: On Windows the title bar behavior is handled by the platform implementation.
             .when(Platform::mac(), |this| {
@@ -101,14 +100,23 @@ impl Render for Bar {
                 })
             })
             .child(div().h_flex().h_full().justify_start().child("left"))
-            .child(div().h_flex().h_full().justify_center().flex_auto())
-            .child(div().h_flex().h_full().justify_end().bg(blue()).when(
-                !window.is_fullscreen(),
-                |this| match Platform::platform() {
-                    Platform::Mac => this.child(WindowControls::new()),
-                    Platform::Linux | Platform::Windows => this.child(WindowControls::new()),
-                },
-            ))
+            .child(
+                div()
+                    .h_flex()
+                    .h_full()
+                    .justify_end()
+                    .flex_auto()
+                    .child("right"),
+            )
+            .child(
+                div()
+                    .h_flex()
+                    .h_full()
+                    .when(!window.is_fullscreen(), |this| match Platform::platform() {
+                        Platform::Mac => this,
+                        Platform::Linux | Platform::Windows => this.child(WindowControls::new()),
+                    }),
+            )
         // div()
         // .bg(red())
         //     .on_action(cx.listener(Self::on_action_about))
@@ -224,6 +232,20 @@ impl WindowControlType {
             WindowControlType::Close => window.remove_window(),
         }
     }
+
+    fn hover_color(&self, cx: &mut App) -> Hsla {
+        match self {
+            WindowControlType::Close => cx.theme().danger_hover,
+            _ => cx.theme().secondary_hover,
+        }
+    }
+
+    fn active_color(&self, cx: &mut App) -> Hsla {
+        match self {
+            WindowControlType::Close => cx.theme().danger_active,
+            _ => cx.theme().secondary_active,
+        }
+    }
 }
 
 #[derive(IntoElement)]
@@ -242,32 +264,24 @@ impl WindowControl {
 }
 
 impl RenderOnce for WindowControl {
-    fn render(self, window: &mut Window, _cx: &mut App) -> impl IntoElement {
-        let length = Bar::height(window);
-        let icon = svg()
-            .size_4()
-            .flex_none()
-            .path(self.control.icon().path())
-            // TODO: use theme color
-            .text_color(black())
-            .bg(green())
-            // TODO: use theme color
-            .group_hover("", |this| this.text_color(green()));
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         div()
             .h_flex()
             .id(self.id)
-            .group("")
             .justify_center()
             .content_center()
             .occlude()
-            .size(length)
-            .child(icon)
-            .bg(green())
-            // TODO: use theme color
-            //.hover(|this| this.bg(self.style.background_hover))
-            // TODO: use theme color
-            //.active(|this| this.bg(self.style.background_hover))
-            // .on_mouse_move(|_, _, cx| cx.stop_propagation())
+            .size(Bar::height(window))
+            .child(
+                svg()
+                    .size_4()
+                    .flex_none()
+                    .path(self.control.icon().path())
+                    .text_color(cx.theme().secondary_foreground),
+            )
+            .hover(|this| this.bg(self.control.hover_color(cx)))
+            .active(|this| this.bg(self.control.active_color(cx)))
+            .on_mouse_move(|_, _, cx| cx.stop_propagation())
             .when(Platform::linux(), |this| {
                 this.on_click(move |_, window, cx| {
                     cx.stop_propagation();

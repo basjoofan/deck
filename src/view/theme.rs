@@ -68,7 +68,7 @@ impl Theme {
     pub fn init(cx: &mut App) {
         Theme::sync_system_appearance(None, cx);
         // Theme::sync_scrollbar_appearance(cx);
-        // cx.set_global(Theme::from(ThemeMode::Light));
+        cx.set_global(Theme::from(ThemeMode::Light));
     }
 
     /// Sync the theme with the system appearance
@@ -114,22 +114,62 @@ pub struct ThemeColor {
     pub foreground: Hsla,
     /// Default border color
     pub border: Hsla,
+    /// Primary background color.
+    pub primary_background: Hsla,
+    /// Primary text color.
+    pub primary_foreground: Hsla,
+    /// Secondary background color.
+    pub secondary_background: Hsla,
+    /// Secondary text color.
+    pub secondary_foreground: Hsla,
+    /// Secondary background color on hover.
+    pub secondary_hover: Hsla,
+    /// Secondary background color on active.
+    pub secondary_active: Hsla,
+    /// Danger background color.
+    pub danger_background: Hsla,
+    /// Danger text color.
+    pub danger_foreground: Hsla,
+    /// Danger background color on hover.
+    pub danger_hover: Hsla,
+    /// Danger background color on active.
+    pub danger_active: Hsla,
 }
 
 impl ThemeColor {
     pub fn light() -> Self {
         ThemeColor {
             background: try_parse_color("#ffffff"),
-            foreground: try_parse_color("#000000"),
-            border: try_parse_color("#ffffff"),
+            foreground: try_parse_color("#030712"),
+            border: try_parse_color("#e5e7eb"),
+            primary_background: try_parse_color("#8b5cf6"),
+            primary_foreground: try_parse_color("#f9fafb"),
+            secondary_background: try_parse_color("#f3f4f6"),
+            secondary_foreground: try_parse_color("#111827"),
+            secondary_hover: try_parse_color("#f0f0f0"),
+            secondary_active: try_parse_color("#e5e5e5"),
+            danger_background: try_parse_color("#ef4444"),
+            danger_foreground: try_parse_color("#fef2f2"),
+            danger_hover: try_parse_color("#f87171"),
+            danger_active: try_parse_color("#dc2626"),
         }
     }
 
     pub fn dark() -> Self {
         ThemeColor {
-            background: try_parse_color("#0a0a0a"),
-            foreground: try_parse_color("#ffffff"),
-            border: try_parse_color("#0a0a0a"),
+            background: try_parse_color("#030712"),
+            foreground: try_parse_color("#f9fafb"),
+            border: try_parse_color("#1f2937"),
+            primary_background: try_parse_color("#8b5cf6"),
+            primary_foreground: try_parse_color("#f9fafb"),
+            secondary_background: try_parse_color("#1f2937"),
+            secondary_foreground: try_parse_color("#f9fafb"),
+            secondary_hover: try_parse_color("#1a1a1a"),
+            secondary_active: try_parse_color("#262626"),
+            danger_background: try_parse_color("#7f1d1d"),
+            danger_foreground: try_parse_color("#fef2f2"),
+            danger_hover: try_parse_color("#8b2020"),
+            danger_active: try_parse_color("#661717"),
         }
     }
 }
