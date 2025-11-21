@@ -1,93 +1,21 @@
-use super::{ActiveTheme, Icon, Platform, StyledExt, Workspace, actions::*};
+use super::{ActiveTheme, Icon, Platform, StyledExt, actions::*};
 use gpui::{
-    App, AppContext, Context, ElementId, Entity, Hsla, InteractiveElement, IntoElement, Menu,
-    MenuItem, MouseButton, OwnedMenu, ParentElement, Pixels, PromptLevel, Render, RenderOnce,
+    AnyElement, App, AppContext, Context, ElementId, Entity, Hsla, InteractiveElement, IntoElement,
+    Menu, MenuItem, MouseButton, OwnedMenu, ParentElement, Pixels, Render, RenderOnce,
     SharedString, StatefulInteractiveElement, Styled, TitlebarOptions, Window, WindowControlArea,
     div, point, prelude::FluentBuilder, px, svg,
 };
 
+#[derive(IntoElement)]
 pub struct Bar {
-    menus: Vec<OwnedMenu>,
+    children: Vec<AnyElement>,
 }
 
 impl Bar {
-    pub fn new(_: &mut Window, cx: &mut App) -> Entity<Self> {
-        cx.set_menus(vec![
-            Menu {
-                name: env!("CARGO_BIN_NAME").into(),
-                items: vec![
-                    MenuItem::action("About", About),
-                    MenuItem::action("Check for updates...", Check),
-                    MenuItem::Separator,
-                    MenuItem::action("Settings", Settings),
-                    MenuItem::Separator,
-                    MenuItem::action("Quit", Quit),
-                ],
-            },
-            Menu {
-                name: "File".into(),
-                items: vec![
-                    MenuItem::action("New", New),
-                    MenuItem::action("Open...", Open),
-                    MenuItem::Separator,
-                    MenuItem::action("Close", Close),
-                ],
-            },
-            Menu {
-                name: "Help".into(),
-                items: vec![
-                    MenuItem::action("Documentation", Documentation),
-                    MenuItem::action("Report issue", Report),
-                ],
-            },
-        ]);
-        cx.on_action(|_: &Quit, cx: &mut App| {
-            cx.quit();
-        });
-        cx.on_action(|_: &About, cx: &mut App| {
-            match cx.active_window().and_then(|w| w.downcast::<Workspace>()) {
-                Some(workspace) => {
-                    cx.defer(move |cx| {
-                        workspace
-                            .update(cx, |_, window, cx| {
-                                let name = env!("CARGO_BIN_NAME");
-                                let version = env!("CARGO_PKG_VERSION");
-                                let message = format!("{name} {version}");
-                                let detail = option_env!("GIT_COMMIT_SHA").unwrap_or("no sha");
-                                let prompt = window.prompt(
-                                    PromptLevel::Info,
-                                    &message,
-                                    Some(detail),
-                                    &["Copy", "OK"],
-                                    cx,
-                                );
-                                cx.spawn(async move |_, cx| {
-                                    if let Ok(0) = prompt.await {
-                                        let content = format!("{}\n{}", message, detail);
-                                        cx.update(|cx| {
-                                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                                content,
-                                            ));
-                                        })
-                                        .ok();
-                                    }
-                                })
-                                .detach();
-                            })
-                            .expect("Failed to update window");
-                    });
-                }
-                None => {
-                    println!("no active window...");
-                }
-            }
-        });
-        let menus = cx.get_menus().unwrap_or_default();
-        cx.new(|_| Self { menus })
-    }
-
-    fn on_action_settings(&mut self, _: &Settings, _: &mut Window, _: &mut Context<Self>) {
-        println!("on action settings...");
+    pub fn new() -> Self {
+        Self {
+            children: Vec::new(),
+        }
     }
 
     pub fn height(window: &mut Window) -> Pixels {
@@ -103,8 +31,14 @@ impl Bar {
     }
 }
 
-impl Render for Bar {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl ParentElement for Bar {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for Bar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         div()
             .id("bar")
             .h_flex()
@@ -131,15 +65,7 @@ impl Render for Bar {
                     }
                 })
             })
-            .child(div().h_flex().h_full().justify_start().child("left"))
-            .child(
-                div()
-                    .h_flex()
-                    .h_full()
-                    .justify_end()
-                    .flex_auto()
-                    .child("right"),
-            )
+            .child(div().h_flex().h_full().flex_auto().children(self.children))
             .child(
                 div()
                     .h_flex()
@@ -351,5 +277,85 @@ impl RenderOnce for WindowControls {
                 },
             ))
             .child(WindowControl::new("close", WindowControlType::Close))
+    }
+}
+
+pub struct TitleBar {
+    title: SharedString,
+}
+
+impl TitleBar {
+    pub fn new(_: &mut Window, cx: &mut App, title: impl Into<SharedString>) -> Entity<Self> {
+        cx.new(|_| Self {
+            title: title.into(),
+        })
+    }
+}
+
+impl Render for TitleBar {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Bar::new().child(
+            div()
+                .h_flex()
+                .h_full()
+                .flex_auto()
+                .justify_center()
+                .child(self.title.clone()),
+        )
+    }
+}
+
+pub struct MenuBar {
+    menus: Vec<OwnedMenu>,
+}
+
+impl MenuBar {
+    pub fn new(_: &mut Window, cx: &mut App) -> Entity<Self> {
+        cx.set_menus(vec![
+            Menu {
+                name: env!("CARGO_BIN_NAME").into(),
+                items: vec![
+                    MenuItem::action("About", About),
+                    MenuItem::action("Check for updates...", Check),
+                    MenuItem::Separator,
+                    MenuItem::action("Settings", Settings),
+                    MenuItem::Separator,
+                    MenuItem::action("Quit", Quit),
+                ],
+            },
+            Menu {
+                name: "File".into(),
+                items: vec![
+                    MenuItem::action("New", New),
+                    MenuItem::action("Open...", Open),
+                    MenuItem::Separator,
+                    MenuItem::action("Close", Close),
+                ],
+            },
+            Menu {
+                name: "Help".into(),
+                items: vec![
+                    MenuItem::action("Documentation", Documentation),
+                    MenuItem::action("Report issue", Report),
+                ],
+            },
+        ]);
+        let menus = cx.get_menus().unwrap_or_default();
+        cx.new(|_| Self { menus })
+    }
+}
+
+impl Render for MenuBar {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Bar::new()
+            .child(div().h_flex().h_full().justify_start().child("left"))
+            .child(
+                div()
+                    .h_flex()
+                    .h_full()
+                    .justify_end()
+                    .flex_auto()
+                    .child("right"),
+            )
     }
 }

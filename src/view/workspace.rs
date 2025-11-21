@@ -1,4 +1,4 @@
-use super::{ActiveTheme, Theme};
+use super::{ActiveTheme, Theme, actions};
 use gpui::{AnyView, App, Context, IntoElement, ParentElement, Render, Styled, Window, div};
 
 pub struct Workspace {
@@ -12,8 +12,8 @@ impl Workspace {
 
     pub fn init(cx: &mut App) {
         Theme::init(cx);
+        actions::init(cx);
         cx.on_window_closed(|cx| {
-            println!("on_window_closed...");
             if cx.windows().is_empty() {
                 cx.quit();
             }

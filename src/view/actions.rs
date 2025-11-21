@@ -1,4 +1,7 @@
-use gpui::actions;
+use super::{Panel, Workspace, Bar};
+use gpui::{
+    App, PromptLevel, WindowBounds, WindowKind, WindowOptions, actions, px, size,
+};
 
 actions!(
     menu,
@@ -15,3 +18,78 @@ actions!(
         ToggleFullScreen
     ]
 );
+
+pub fn init(cx: &mut App) {
+    cx.on_action(|_: &About, cx: &mut App| {
+        match cx.active_window().and_then(|w| w.downcast::<Workspace>()) {
+            Some(workspace) => {
+                cx.defer(move |cx| {
+                    workspace
+                        .update(cx, |_, window, cx| {
+                            let name = env!("CARGO_BIN_NAME");
+                            let version = env!("CARGO_PKG_VERSION");
+                            let message = format!("{name} {version}");
+                            let detail = option_env!("GIT_COMMIT_SHA").unwrap_or("no sha");
+                            let prompt = window.prompt(
+                                PromptLevel::Info,
+                                &message,
+                                Some(detail),
+                                &["Copy", "OK"],
+                                cx,
+                            );
+                            cx.spawn(async move |_, cx| {
+                                if let Ok(0) = prompt.await {
+                                    let content = format!("{}\n{}", message, detail);
+                                    cx.update(|cx| {
+                                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                            content,
+                                        ));
+                                    })
+                                    .ok();
+                                }
+                            })
+                            .detach();
+                        })
+                        .expect("Failed to update window");
+                });
+            }
+            None => {
+                println!("no active window...");
+            }
+        }
+    });
+
+    cx.on_action(|_: &Settings, cx: &mut App| {
+        let panel = cx
+            .windows()
+            .into_iter()
+            .find_map(|window| window.downcast::<Panel>());
+        match panel {
+            Some(panel) => {
+                panel
+                    .update(cx, |_, window, _| {
+                        window.activate_window();
+                    })
+                    .ok();
+            }
+            None => {
+                let default_bounds = size(px(600.0), px(500.0));
+                cx.open_window(
+                    WindowOptions {
+                        kind: WindowKind::Floating,
+                        window_min_size: Some(default_bounds),
+                        window_bounds: Some(WindowBounds::centered(default_bounds, cx)),
+                        titlebar: Bar::options(),
+                        ..Default::default()
+                    },
+                    Panel::new,
+                )
+                .ok();
+            }
+        }
+    });
+
+    cx.on_action(|_: &Quit, cx: &mut App| {
+        cx.quit();
+    });
+}

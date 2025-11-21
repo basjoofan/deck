@@ -1,16 +1,16 @@
-use super::{Bar, Icon, StyledExt};
+use super::{MenuBar, Icon, StyledExt};
 use gpui::{
     App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
     Styled, Window, black, div, green, svg,
 };
 
 pub struct Layout {
-    bar: Entity<Bar>,
+    bar: Entity<MenuBar>,
 }
 
 impl Layout {
     pub fn new(window: &mut Window, cx: &mut App) -> Entity<Self> {
-        let bar = Bar::new(window, cx);
+        let bar = MenuBar::new(window, cx);
         cx.new(|_| Self { bar })
     }
 }
