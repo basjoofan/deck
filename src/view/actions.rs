@@ -1,7 +1,5 @@
-use super::{Panel, Workspace, Bar};
-use gpui::{
-    App, PromptLevel, WindowBounds, WindowKind, WindowOptions, actions, px, size,
-};
+use super::{Bar, Panel, Workspace};
+use gpui::{App, PromptLevel, WindowBounds, WindowKind, WindowOptions, actions, px, size};
 
 actions!(
     menu,

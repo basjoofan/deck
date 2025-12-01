@@ -70,7 +70,7 @@ impl RenderOnce for Bar {
                 div()
                     .h_flex()
                     .h_full()
-                    .when(!window.is_fullscreen(), |this| match Platform::platform() {
+                    .when(!window.is_fullscreen(), |this| match Platform::current() {
                         Platform::Mac => this,
                         Platform::Linux | Platform::Windows => this.child(WindowControls::new()),
                     }),

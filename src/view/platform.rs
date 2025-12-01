@@ -6,7 +6,7 @@ pub enum Platform {
 }
 
 impl Platform {
-    pub const fn platform() -> Self {
+    pub const fn current() -> Self {
         if Self::linux() {
             Self::Linux
         } else if Self::windows() {

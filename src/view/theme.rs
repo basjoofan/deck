@@ -1,4 +1,7 @@
-use gpui::{App, Global, Hsla, Pixels, Rgba, SharedString, Window, WindowAppearance, px};
+use gpui::{
+    App, Global, Hsla, Pixels, Rgba, SharedString, Window, WindowAppearance, px, transparent_black,
+    transparent_white,
+};
 use std::ops::{Deref, DerefMut};
 
 pub trait ActiveTheme {
@@ -112,12 +115,18 @@ pub struct ThemeColor {
     pub background: Hsla,
     /// Default text color.
     pub foreground: Hsla,
-    /// Default border color
+    /// Default border color.
     pub border: Hsla,
+    /// Transparent color.
+    pub transparent: Hsla,
     /// Primary background color.
     pub primary_background: Hsla,
     /// Primary text color.
     pub primary_foreground: Hsla,
+    /// Primary background color on hover.
+    pub primary_hover: Hsla,
+    /// Primary background color on active.
+    pub primary_active: Hsla,
     /// Secondary background color.
     pub secondary_background: Hsla,
     /// Secondary text color.
@@ -142,8 +151,11 @@ impl ThemeColor {
             background: try_parse_color("#ffffff"),
             foreground: try_parse_color("#030712"),
             border: try_parse_color("#e5e7eb"),
+            transparent: transparent_white(),
             primary_background: try_parse_color("#8b5cf6"),
             primary_foreground: try_parse_color("#f9fafb"),
+            primary_hover: try_parse_color("#7c3aed"),
+            primary_active: try_parse_color("#6d28d9"),
             secondary_background: try_parse_color("#f3f4f6"),
             secondary_foreground: try_parse_color("#111827"),
             secondary_hover: try_parse_color("#f0f0f0"),
@@ -160,8 +172,11 @@ impl ThemeColor {
             background: try_parse_color("#030712"),
             foreground: try_parse_color("#f9fafb"),
             border: try_parse_color("#1f2937"),
+            transparent: transparent_black(),
             primary_background: try_parse_color("#8b5cf6"),
             primary_foreground: try_parse_color("#f9fafb"),
+            primary_hover: try_parse_color("#7c3aed"),
+            primary_active: try_parse_color("#6d28d9"),
             secondary_background: try_parse_color("#1f2937"),
             secondary_foreground: try_parse_color("#f9fafb"),
             secondary_hover: try_parse_color("#1a1a1a"),
