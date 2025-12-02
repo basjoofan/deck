@@ -1,8 +1,7 @@
 use gpui::{
-    App, Global, Hsla, Pixels, Rgba, SharedString, Window, WindowAppearance, px, transparent_black,
-    transparent_white,
+    App, Global, Hsla, Pixels, Rgba, SharedString, Window, WindowAppearance, black, px,
+    transparent_black, transparent_white, white,
 };
-use std::ops::{Deref, DerefMut};
 
 pub trait ActiveTheme {
     fn theme(&self) -> &Theme;
@@ -22,7 +21,7 @@ pub struct Theme {
     pub font_size: Pixels,
 }
 
-impl Deref for Theme {
+impl std::ops::Deref for Theme {
     type Target = ThemeColor;
 
     fn deref(&self) -> &Self::Target {
@@ -30,7 +29,7 @@ impl Deref for Theme {
     }
 }
 
-impl DerefMut for Theme {
+impl std::ops::DerefMut for Theme {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.colors
     }
@@ -148,43 +147,43 @@ pub struct ThemeColor {
 impl ThemeColor {
     pub fn light() -> Self {
         ThemeColor {
-            background: try_parse_color("#ffffff"),
-            foreground: try_parse_color("#030712"),
-            border: try_parse_color("#e5e7eb"),
+            background: white(),
+            foreground: black(),
+            border: Color::Neutral.step(2),
             transparent: transparent_white(),
-            primary_background: try_parse_color("#8b5cf6"),
-            primary_foreground: try_parse_color("#f9fafb"),
-            primary_hover: try_parse_color("#7c3aed"),
-            primary_active: try_parse_color("#6d28d9"),
-            secondary_background: try_parse_color("#f3f4f6"),
-            secondary_foreground: try_parse_color("#111827"),
-            secondary_hover: try_parse_color("#f0f0f0"),
-            secondary_active: try_parse_color("#e5e5e5"),
-            danger_background: try_parse_color("#ef4444"),
-            danger_foreground: try_parse_color("#fef2f2"),
-            danger_hover: try_parse_color("#f87171"),
-            danger_active: try_parse_color("#dc2626"),
+            primary_background: Color::Violet.step(5),
+            primary_foreground: Color::Violet.step(0),
+            primary_hover: Color::Violet.step(4),
+            primary_active: Color::Violet.step(6),
+            secondary_background: Color::Neutral.step(1),
+            secondary_foreground: Color::Neutral.step(8),
+            secondary_hover: Color::Neutral.step(2),
+            secondary_active: Color::Neutral.step(3),
+            danger_background: Color::Red.step(5),
+            danger_foreground: Color::Red.step(0),
+            danger_hover: Color::Red.step(4),
+            danger_active: Color::Red.step(6),
         }
     }
 
     pub fn dark() -> Self {
         ThemeColor {
-            background: try_parse_color("#030712"),
-            foreground: try_parse_color("#f9fafb"),
-            border: try_parse_color("#1f2937"),
+            background: black(),
+            foreground: white(),
+            border: Color::Neutral.step(8),
             transparent: transparent_black(),
-            primary_background: try_parse_color("#8b5cf6"),
-            primary_foreground: try_parse_color("#f9fafb"),
-            primary_hover: try_parse_color("#7c3aed"),
-            primary_active: try_parse_color("#6d28d9"),
-            secondary_background: try_parse_color("#1f2937"),
-            secondary_foreground: try_parse_color("#f9fafb"),
-            secondary_hover: try_parse_color("#1a1a1a"),
-            secondary_active: try_parse_color("#262626"),
-            danger_background: try_parse_color("#7f1d1d"),
-            danger_foreground: try_parse_color("#fef2f2"),
-            danger_hover: try_parse_color("#8b2020"),
-            danger_active: try_parse_color("#661717"),
+            primary_background: Color::Violet.step(6),
+            primary_foreground: Color::Violet.step(0),
+            primary_hover: Color::Violet.step(5),
+            primary_active: Color::Violet.step(7),
+            secondary_background: Color::Neutral.step(8),
+            secondary_foreground: Color::Neutral.step(1),
+            secondary_hover: Color::Neutral.step(7),
+            secondary_active: Color::Neutral.step(6),
+            danger_background: Color::Red.step(6),
+            danger_foreground: Color::Red.step(0),
+            danger_hover: Color::Red.step(5),
+            danger_active: Color::Red.step(7),
         }
     }
 }
@@ -193,4 +192,103 @@ impl ThemeColor {
 fn try_parse_color(color: &str) -> Hsla {
     let rgba = Rgba::try_from(color).expect("Failed to parse color: {color}");
     Hsla::from(rgba)
+}
+
+macro_rules! color_macro {
+    ([$(($name:ident, [$($hex:expr),*])),*]) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum Color {
+            $($name,)*
+        }
+
+        impl std::fmt::Display for Color {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                match self {
+                    $(Color::$name => write!(f, stringify!($name)),)*
+                }
+            }
+        }
+
+        impl From<&str> for Color {
+            fn from(value: &str) -> Self {
+                $(
+                    if value.eq_ignore_ascii_case(stringify!($name)) {
+                        return Color::$name;
+                    }
+                )*
+                Color::Gray
+            }
+        }
+
+        impl From<SharedString> for Color {
+            fn from(value: SharedString) -> Self {
+                value.as_ref().into()
+            }
+        }
+
+        impl Color {
+            pub fn step(&self, step: usize) -> Hsla {
+                match self {
+                    $(
+                        Color::$name => {
+                            match [$($hex,)*].get(step) {
+                                Some(color) => try_parse_color(color),
+                                None => Hsla::default(),
+                            }
+                        }
+                    )*
+                }
+            }
+        }
+    };
+}
+
+color_macro!([
+    (
+        Neutral,
+        [
+            "#fafafa", "#f5f5f5", "#e5e5e5", "#d4d4d4", "#a3a3a3", "#737373", "#525252", "#404040",
+            "#262626", "#171717", "#0a0a0a"
+        ]
+    ),
+    (
+        Gray,
+        [
+            "#f9fafb", "#f3f4f6", "#e5e7eb", "#d1d5db", "#9ca3af", "#6b7280", "#4b5563", "#374151",
+            "#1f2937", "#111827", "#030712"
+        ]
+    ),
+    (
+        Red,
+        [
+            "#fef2f2", "#fee2e2", "#fecaca", "#fca5a5", "#f87171", "#ef4444", "#dc2626", "#b91c1c",
+            "#991b1b", "#7f1d1d", "#450a0a"
+        ]
+    ),
+    (
+        Violet,
+        [
+            "#f5f3ff", "#ede9fe", "#ddd6fe", "#c4b5fd", "#a78bfa", "#8b5cf6", "#7c3aed", "#6d28d9",
+            "#5b21b6", "#4c1d95", "#1e1b4b"
+        ]
+    )
+]);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_color() {
+        assert_eq!(Color::Gray.to_string(), "Gray");
+        assert_eq!(format!("{}", Color::Violet), "Violet");
+        assert_eq!(format!("{:?}", Color::Violet), "Violet");
+
+        let color = Color::Violet;
+        assert_eq!(color.step(0), try_parse_color("#f5f3ff"));
+        assert_eq!(color.step(2), try_parse_color("#ddd6fe"));
+        assert_eq!(color.step(100), Hsla::default());
+        let color = Color::from("vIoLet");
+        assert_eq!(color, Color::Violet);
+    }
 }
