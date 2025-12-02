@@ -1,4 +1,4 @@
-use super::{ActiveTheme, Icon, Platform, StyledExt, actions::*};
+use super::{ActiveTheme, Button, Clickable, Icon, Platform, StyledExt, actions::*};
 use gpui::{
     AnyElement, App, AppContext, Context, ElementId, Entity, Hsla, InteractiveElement, IntoElement,
     Menu, MenuItem, MouseButton, OwnedMenu, ParentElement, Pixels, Render, RenderOnce,
@@ -348,14 +348,27 @@ impl MenuBar {
 impl Render for MenuBar {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         Bar::new()
-            .child(div().h_flex().h_full().justify_start().child("left"))
+            .child(
+                div().h_flex().h_full().justify_start().pl_2().child(
+                    Button::new("Button Menu")
+                        .ghost()
+                        .icon(Icon::Menu)
+                        .on_click(|_, _, cx| cx.open_url("https://github.com/basjoofan")),
+                ),
+            )
             .child(
                 div()
                     .h_flex()
                     .h_full()
                     .justify_end()
                     .flex_auto()
-                    .child("right"),
+                    .pr_2()
+                    .child(
+                        Button::new("Button Github")
+                            .ghost()
+                            .icon(Icon::Github)
+                            .on_click(|_, _, cx| cx.open_url("https://github.com/basjoofan")),
+                    ),
             )
     }
 }

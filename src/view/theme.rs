@@ -197,7 +197,7 @@ fn try_parse_color(color: &str) -> Hsla {
 macro_rules! color_macro {
     ([$(($name:ident, [$($hex:expr),*])),*]) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        pub enum Color {
+        enum Color {
             $($name,)*
         }
 
@@ -227,7 +227,7 @@ macro_rules! color_macro {
         }
 
         impl Color {
-            pub fn step(&self, step: usize) -> Hsla {
+            fn step(&self, step: usize) -> Hsla {
                 match self {
                     $(
                         Color::$name => {
