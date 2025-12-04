@@ -6,11 +6,14 @@ use strum::IntoStaticStr;
 pub enum Icon {
     Close,
     Github,
+    Info,
     Maximize,
     Menu,
     Minimize,
+    Moon,
     Restore,
     Settings,
+    Sun,
 }
 
 impl Icon {

@@ -1,6 +1,4 @@
-use crate::view::traits::Clickable;
-
-use super::{Button, Icon, MenuBar, Popover, StyledExt};
+use super::{ActiveTheme, Button, Clickable, Icon, MenuBar, Popover, StyledExt, Theme, ThemeMode};
 use gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
 };
@@ -17,7 +15,7 @@ impl Layout {
 }
 
 impl Render for Layout {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div().v_flex().child(self.bar.clone()).child(
             div()
                 .v_flex()
@@ -52,6 +50,33 @@ impl Render for Layout {
                     Button::new("Button Icon Label 2")
                         .icon(Icon::Github)
                         .label("Github"),
+                )
+                .child(
+                    Button::new("Button About")
+                        .icon(Icon::Info)
+                        .label("About")
+                        .on_click(|_, window, cx| {
+                            println!("Button About clicked");
+                            window.dispatch_action(Box::new(super::actions::About), cx);
+                        }),
+                )
+                .child(
+                    Button::new("Change Theme")
+                        .icon(match cx.theme().mode {
+                            ThemeMode::Light => Icon::Sun,
+                            ThemeMode::Dark => Icon::Moon,
+                        })
+                        .label(match cx.theme().mode {
+                            ThemeMode::Light => "Change to Dark",
+                            ThemeMode::Dark => "Change to Light",
+                        })
+                        .on_click(|_, window, cx| {
+                            let mode = match cx.theme().mode {
+                                ThemeMode::Light => ThemeMode::Dark,
+                                ThemeMode::Dark => ThemeMode::Light,
+                            };
+                            Theme::change(mode, Some(window), cx);
+                        }),
                 )
                 .child(
                     div()

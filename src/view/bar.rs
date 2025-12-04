@@ -1,9 +1,9 @@
-use super::{ActiveTheme, Button, Clickable, Icon, Platform, StyledExt, actions::*};
+use super::{ActiveTheme, Button, Clickable, Icon, Menus, Platform, Popover, StyledExt};
 use gpui::{
     AnyElement, App, AppContext, Context, ElementId, Entity, Hsla, InteractiveElement, IntoElement,
-    Menu, MenuItem, MouseButton, OwnedMenu, ParentElement, Pixels, Render, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, TitlebarOptions, Window, WindowControlArea,
-    div, point, prelude::FluentBuilder, px, svg,
+    MouseButton, ParentElement, Pixels, Render, RenderOnce, SharedString,
+    StatefulInteractiveElement, Styled, TitlebarOptions, Window, WindowControlArea, div, point,
+    prelude::FluentBuilder, px, svg,
 };
 
 #[derive(IntoElement)]
@@ -306,41 +306,12 @@ impl Render for TitleBar {
 }
 
 pub struct MenuBar {
-    menus: Vec<OwnedMenu>,
+    menus: Entity<Menus>,
 }
 
 impl MenuBar {
-    pub fn new(_: &mut Window, cx: &mut App) -> Entity<Self> {
-        cx.set_menus(vec![
-            Menu {
-                name: env!("CARGO_BIN_NAME").into(),
-                items: vec![
-                    MenuItem::action("About", About),
-                    MenuItem::action("Check for updates...", Check),
-                    MenuItem::Separator,
-                    MenuItem::action("Settings", Settings),
-                    MenuItem::Separator,
-                    MenuItem::action("Quit", Quit),
-                ],
-            },
-            Menu {
-                name: "File".into(),
-                items: vec![
-                    MenuItem::action("New", New),
-                    MenuItem::action("Open...", Open),
-                    MenuItem::Separator,
-                    MenuItem::action("Close", Close),
-                ],
-            },
-            Menu {
-                name: "Help".into(),
-                items: vec![
-                    MenuItem::action("Documentation", Documentation),
-                    MenuItem::action("Report issue", Report),
-                ],
-            },
-        ]);
-        let menus = cx.get_menus().unwrap_or_default();
+    pub fn new(window: &mut Window, cx: &mut App) -> Entity<Self> {
+        let menus = Menus::new(window, cx);
         cx.new(|_| Self { menus })
     }
 }
@@ -350,10 +321,9 @@ impl Render for MenuBar {
         Bar::new()
             .child(
                 div().h_flex().h_full().justify_start().pl_2().child(
-                    Button::new("Button Menu")
-                        .ghost()
-                        .icon(Icon::Menu)
-                        .on_click(|_, _, cx| cx.open_url("https://github.com/basjoofan")),
+                    Popover::new("Popover Menu")
+                        .trigger(Button::new("Menu Button").ghost().icon(Icon::Menu))
+                        .child(self.menus.clone()),
                 ),
             )
             .child(
