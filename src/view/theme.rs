@@ -122,6 +122,10 @@ pub struct ThemeColor {
     pub border: Hsla,
     /// Transparent color.
     pub transparent: Hsla,
+    /// Muted background color.
+    pub muted_background: Hsla,
+    /// Muted text color.
+    pub muted_foreground: Hsla,
     /// Primary background color.
     pub primary_background: Hsla,
     /// Primary text color.
@@ -155,6 +159,8 @@ impl ThemeColor {
             foreground: black(),
             border: Color::Neutral.step(2),
             transparent: transparent_white(),
+            muted_background: Color::Neutral.step(1),
+            muted_foreground: Color::Neutral.step(5),
             primary_background: Color::Violet.step(5),
             primary_foreground: Color::Violet.step(0),
             primary_hover: Color::Violet.step(4),
@@ -176,6 +182,8 @@ impl ThemeColor {
             foreground: white(),
             border: Color::Neutral.step(8),
             transparent: transparent_black(),
+            muted_background: Color::Neutral.step(9),
+            muted_foreground: Color::Neutral.step(5),
             primary_background: Color::Violet.step(6),
             primary_foreground: Color::Violet.step(0),
             primary_hover: Color::Violet.step(5),

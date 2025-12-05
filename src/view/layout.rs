@@ -1,4 +1,6 @@
-use super::{ActiveTheme, Button, Clickable, Icon, MenuBar, Popover, StyledExt, Theme, ThemeMode};
+use super::{
+    ActiveTheme, Button, Clickable, Divider, Icon, MenuBar, Popover, StyledExt, Theme, ThemeMode,
+};
 use gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
 };
@@ -92,6 +94,11 @@ impl Render for Layout {
                                 .child("Hello, this is a Popover.")
                                 .child("You can put any content here."),
                         ),
+                )
+                .child(
+                    div()
+                        .size_full()
+                        .child(Divider::horizontal().label("label")),
                 ),
         )
     }
