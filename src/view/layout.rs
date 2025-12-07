@@ -2,11 +2,10 @@ use super::{
     ActiveTheme, Button, Clickable, Divider, Icon, MenuBar, Popover, StyledExt, Theme, ThemeMode,
 };
 use gpui::{
-    AnyView, App, AppContext, Bounds, Context, CursorStyle, DefiniteLength, DragMoveEvent,
-    ElementId, Empty, Entity, Half, InteractiveElement, IntoElement, IsZero, Length,
-    MouseMoveEvent, ParentElement, Pixels, Point, Render, RenderOnce, StatefulInteractiveElement,
-    Styled, Window, black, blue, bounds, canvas, div, green, prelude::FluentBuilder, px, red,
-    relative, size, yellow,
+    AnyElement, App, AppContext, Bounds, Context, DefiniteLength, Div, DragMoveEvent, ElementId,
+    Entity, Half, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render,
+    RenderOnce, StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder,
+    px, relative, size,
 };
 
 pub struct Layout {
@@ -21,190 +20,130 @@ impl Layout {
 }
 
 impl Render for Layout {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let state = window.use_keyed_state("layout-left", cx, |_, _| ResizableState::default());
-        let width = state.read(cx).width;
-        div().v_flex().size_full().child(self.bar.clone()).child(
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .v_flex()
+            .size_full()
+            .child(self.bar.clone())
+            .child(ResizablePanel::new(
+                "left",
+                relative(0.2),
+                div().size_full().bg(gpui::black()).child("left"),
+                div()
+                    .h_flex()
+                    .size_full()
+                    .child(div().flex_none().w_1_2().h_full().child(play(cx)))
+                    .child(Divider::vertical())
+                    .bg(gpui::green())
+                    .child(div().size_full().bg(gpui::black()).child("right")),
+            ))
+    }
+}
+
+fn play(cx: &mut Context<Layout>) -> Div {
+    div()
+        .v_flex()
+        .gap_2()
+        .child(div().child("Hello, World!"))
+        .child(
             div()
                 .h_flex()
-                .size_full()
+                .flex_wrap()
+                .justify_center()
+                .items_center()
+                .w_full()
+                .gap_4()
+                .child(Button::new("Button Icon 1").ghost().icon(Icon::Github))
                 .child(
-                    div()
-                        .flex_none()
-                        .map(|this| match width {
-                            Some(width) => this.flex_basis(width),
-                            None => this.w(relative(0.2)),
-                        })
-                        .h_full()
-                        .child("left")
-                        .child({
-                            canvas(
-                                {
-                                    let state = state.clone();
-                                    move |bounds, _, cx| {
-                                        state.update(cx, |state, cx| {
-                                            println!("left bounds: {:?}", bounds);
-                                            state.bounds = bounds;
-                                        })
-                                    }
-                                },
-                                |_, _, _, _| {},
-                            )
-                            .size_full()
-                        })
-                        .bg(red()),
-                )
-                .child(
-                    div()
-                        .id("resize-left")
-                        .flex()
-                        .flex_none()
-                        .flex_basis(px(4.))
-                        .h_full()
-                        .bg(cx.theme().background)
-                        .cursor_col_resize()
-                        .justify_center()
-                        .child(div().h_full().w(px(1.)).bg(cx.theme().border))
-                        .on_drag(
-                            ResizableDrag::new().visible(),
-                            |resize_drag: &ResizableDrag, position, _, cx| {
-                                println!("on drag: {:?}", position);
-                                cx.new(|_| resize_drag.position(position))
-                            },
-                        )
-                        .on_drag_move(cx.listener(
-                            move |_, drag: &DragMoveEvent<ResizableDrag>, _, cx| {
-                                let event = &drag.event;
-                                let resize_drag = drag.dragged_item();
-                                println!("drag move: {event:?}, {resize_drag:?}");
-                                state.update(cx, |state, _| {
-                                    let width = event.position.x - state.bounds.left();
-                                    println!("drag width: {:?}", width);
-                                    state.width = Some(width);
-                                });
-                            },
-                        ))
-                        .child({
-                            canvas(
-                                {
-                                    move |bounds, _, cx| {
-                                        println!("resize bounds: {:?}", bounds);
-                                    }
-                                },
-                                |_, _, _, _| {},
-                            )
-                            .absolute()
-                            .size_full()
+                    Button::new("Button Label")
+                        .label("Github")
+                        .primary()
+                        .on_click(|_, _, _| {
+                            println!("Button Github clicked");
                         }),
                 )
                 .child(
-                    div()
-                        .h_flex()
-                        .size_full()
-                        .child(div().h_full().w_1_2().child("center").bg(yellow()))
-                        .child(Divider::vertical())
-                        .child(div().h_full().w_1_2().child("right").bg(blue())),
+                    Button::new("Button Icon Label 1")
+                        .icon(Icon::Github)
+                        .label("Github"),
                 ),
         )
-        // div()
-        //     .v_flex()
-        //     .gap_2()
-        //     .child(div().child("Hello, World!"))
-        //     .child(
-        //         div()
-        //             .h_flex()
-        //             .flex_wrap()
-        //             .justify_center()
-        //             .items_center()
-        //             .w_full()
-        //             .gap_4()
-        //             .child(Button::new("Button Icon 1").ghost().icon(Icon::Github))
-        //             .child(
-        //                 Button::new("Button Label")
-        //                     .label("Github")
-        //                     .primary()
-        //                     .on_click(|_, _, _| {
-        //                         println!("Button Github clicked");
-        //                     }),
-        //             )
-        //             .child(
-        //                 Button::new("Button Icon Label 1")
-        //                     .icon(Icon::Github)
-        //                     .label("Github"),
-        //             ),
-        //     )
-        //     .child(Button::new("Button Icon 2").ghost().icon(Icon::Github))
-        //     .child(Button::new("Button Label").primary().label("Github"))
-        //     .child(
-        //         Button::new("Button Icon Label 2")
-        //             .icon(Icon::Github)
-        //             .label("Github"),
-        //     )
-        //     .child(
-        //         Button::new("Button About")
-        //             .icon(Icon::Info)
-        //             .label("About")
-        //             .on_click(|_, window, cx| {
-        //                 println!("Button About clicked");
-        //                 window.dispatch_action(Box::new(super::actions::About), cx);
-        //             }),
-        //     )
-        //     .child(
-        //         Button::new("Change Theme")
-        //             .icon(match cx.theme().mode {
-        //                 ThemeMode::Light => Icon::Sun,
-        //                 ThemeMode::Dark => Icon::Moon,
-        //             })
-        //             .label(match cx.theme().mode {
-        //                 ThemeMode::Light => "Change to Dark",
-        //                 ThemeMode::Dark => "Change to Light",
-        //             })
-        //             .on_click(|_, window, cx| {
-        //                 let mode = match cx.theme().mode {
-        //                     ThemeMode::Light => ThemeMode::Dark,
-        //                     ThemeMode::Dark => ThemeMode::Light,
-        //                 };
-        //                 Theme::change(mode, Some(window), cx);
-        //             }),
-        //     )
-        //     .child(
-        //         div()
-        //             .h_flex()
-        //             .flex_wrap()
-        //             .justify_center()
-        //             .items_center()
-        //             .w_full()
-        //             .gap_4()
-        //             .child(
-        //                 Popover::new("Popover")
-        //                     .trigger(Button::new("Button Popover").label("Popover"))
-        //                     .child("Hello, this is a Popover.")
-        //                     .child("You can put any content here."),
-        //             ),
-        //     )
-        //     .child(
-        //         div()
-        //             .size_full()
-        //             .child(Divider::horizontal().label("label")),
-        //     ),
-    }
+        .child(Button::new("Button Icon 2").ghost().icon(Icon::Github))
+        .child(Button::new("Button Label").primary().label("Github"))
+        .child(
+            Button::new("Button Icon Label 2")
+                .icon(Icon::Github)
+                .label("Github"),
+        )
+        .child(
+            Button::new("Button About")
+                .icon(Icon::Info)
+                .label("About")
+                .on_click(|_, window, cx| {
+                    println!("Button About clicked");
+                    window.dispatch_action(Box::new(super::actions::About), cx);
+                }),
+        )
+        .child(
+            Button::new("Change Theme")
+                .icon(match cx.theme().mode {
+                    ThemeMode::Light => Icon::Sun,
+                    ThemeMode::Dark => Icon::Moon,
+                })
+                .label(match cx.theme().mode {
+                    ThemeMode::Light => "Change to Dark",
+                    ThemeMode::Dark => "Change to Light",
+                })
+                .on_click(|_, window, cx| {
+                    let mode = match cx.theme().mode {
+                        ThemeMode::Light => ThemeMode::Dark,
+                        ThemeMode::Dark => ThemeMode::Light,
+                    };
+                    Theme::change(mode, Some(window), cx);
+                }),
+        )
+        .child(
+            div()
+                .h_flex()
+                .flex_wrap()
+                .justify_center()
+                .items_center()
+                .w_full()
+                .gap_4()
+                .child(
+                    Popover::new("Popover")
+                        .trigger(Button::new("Button Popover").label("Popover"))
+                        .child("Hello, this is a Popover.")
+                        .child("You can put any content here."),
+                ),
+        )
+        .child(
+            div()
+                .size_full()
+                .child(Divider::horizontal().label("label")),
+        )
 }
 
 #[derive(IntoElement)]
 struct ResizablePanel {
     id: ElementId,
-    initial: Length,
-    left: AnyView,
-    right: AnyView,
+    initial: DefiniteLength,
+    left: AnyElement,
+    right: AnyElement,
 }
 
 impl ResizablePanel {
-    pub fn new(id: impl Into<ElementId>, left: AnyView, initial: Length, right: AnyView) -> Self {
+    pub fn new(
+        id: impl Into<ElementId>,
+        initial: DefiniteLength,
+        left: impl IntoElement,
+        right: impl IntoElement,
+    ) -> Self {
         Self {
             id: id.into(),
             initial: initial,
-            left: left,
-            right: right,
+            left: left.into_any_element(),
+            right: right.into_any_element(),
         }
     }
 }
@@ -213,80 +152,59 @@ impl RenderOnce for ResizablePanel {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| ResizableState::default());
         let width = state.read(cx).width;
-        div()
-            .h_flex()
-            .size_full()
-            .child(
-                div()
-                    .flex_none()
-                    .map(|this| match width {
-                        Some(width) => this.flex_basis(width),
-                        None => this.w(self.initial),
-                    })
-                    .h_full()
-                    .child(self.left)
-                    .child({
-                        canvas(
-                            {
-                                let state = state.clone();
-                                move |bounds, _, cx| {
-                                    state.update(cx, |state, cx| {
-                                        println!("left bounds: {:?}", bounds);
-                                        state.bounds = bounds;
-                                    })
-                                }
+        div().size_full().child(
+            div()
+                .h_flex()
+                .size_full()
+                .child(
+                    div()
+                        .flex_none()
+                        .map(|this| match width {
+                            Some(width) => this.flex_basis(width),
+                            None => this.w(self.initial),
+                        })
+                        .h_full()
+                        .child(self.left)
+                        .child({
+                            canvas(
+                                {
+                                    let state = state.clone();
+                                    move |bounds, _, cx| {
+                                        state.update(cx, |state, _| {
+                                            state.bounds = bounds;
+                                        })
+                                    }
+                                },
+                                |_, _, _, _| {},
+                            )
+                            .size_full()
+                        }),
+                )
+                .child(
+                    div()
+                        .id(self.id)
+                        .flex_none()
+                        .flex_basis(px(4.))
+                        .h_full()
+                        .bg(cx.theme().background)
+                        .cursor_col_resize()
+                        .justify_center()
+                        .child(div().h_full().w(px(1.5)).bg(cx.theme().border))
+                        .on_drag(
+                            ResizableDrag::new(),
+                            |drag: &ResizableDrag, position, _, cx| {
+                                cx.new(|_| drag.position(position))
                             },
-                            |_, _, _, _| {},
                         )
-                        .size_full()
-                    })
-                    .bg(red()),
-            )
-            .child(
-                div()
-                    .id(self.id)
-                    .flex()
-                    .flex_none()
-                    .flex_basis(px(4.))
-                    .h_full()
-                    .bg(cx.theme().background)
-                    .cursor_col_resize()
-                    .justify_center()
-                    .child(div().h_full().w(px(1.)).bg(cx.theme().border))
-                    .on_drag(
-                        ResizableDrag::new().visible(),
-                        move |resize_drag: &ResizableDrag, position, _, cx| {
-                            println!("on drag: {:?}", position);
-                            cx.new(|_| resize_drag.position(position))
-                        },
-                    )
-                    .on_drag_move(
-                        // cx.listener(
-                        move |drag: &DragMoveEvent<ResizableDrag>, _, cx| {
-                            let event = &drag.event;
-                            let resize_drag = drag.dragged_item();
-                            println!("drag move: {event:?}, {resize_drag:?}");
+                        .on_drag_move(move |drag: &DragMoveEvent<ResizableDrag>, _, cx| {
                             state.update(cx, |state, _| {
-                                let width = event.position.x - state.bounds.left();
-                                println!("drag width: {:?}", width);
+                                let width = drag.event.position.x - state.bounds.left();
                                 state.width = Some(width);
                             });
-                        },
-                    )
-                    .child({
-                        canvas(
-                            {
-                                move |bounds, _, cx| {
-                                    println!("resize bounds: {:?}", bounds);
-                                }
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .size_full()
-                    }),
-            )
-            .child(self.right)
+                        }),
+                )
+                .child(div().size_full().child(self.right)),
+        )
     }
 }
 
@@ -314,15 +232,10 @@ impl ResizableDrag {
         self.position = position;
         self
     }
-
-    fn visible(mut self) -> Self {
-        self.visible = true;
-        self
-    }
 }
 
 impl Render for ResizableDrag {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let size = size(px(120.), px(50.));
         div()
             .pl(self.position.x - size.width.half())

@@ -47,8 +47,8 @@ impl RenderOnce for Divider {
                     .absolute()
                     .bg(self.color.unwrap_or(cx.theme().border))
                     .map(|this| match self.axis {
-                        Axis::Vertical => this.w(px(1.)).h_full(),
-                        Axis::Horizontal => this.h(px(1.)).w_full(),
+                        Axis::Vertical => this.w(px(1.5)).h_full(),
+                        Axis::Horizontal => this.h(px(1.5)).w_full(),
                     }),
             )
             .when_some(self.label, |this, label| {
