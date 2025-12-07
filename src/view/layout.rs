@@ -2,7 +2,11 @@ use super::{
     ActiveTheme, Button, Clickable, Divider, Icon, MenuBar, Popover, StyledExt, Theme, ThemeMode,
 };
 use gpui::{
-    App, AppContext, Bounds, Context, CursorStyle, DragMoveEvent, Empty, Entity, Half, InteractiveElement, IntoElement, IsZero, MouseMoveEvent, ParentElement, Pixels, Point, Render, StatefulInteractiveElement, Styled, Window, black, blue, bounds, canvas, div, green, prelude::FluentBuilder, px, red, size, yellow
+    AnyView, App, AppContext, Bounds, Context, CursorStyle, DefiniteLength, DragMoveEvent,
+    ElementId, Empty, Entity, Half, InteractiveElement, IntoElement, IsZero, Length,
+    MouseMoveEvent, ParentElement, Pixels, Point, Render, RenderOnce, StatefulInteractiveElement,
+    Styled, Window, black, blue, bounds, canvas, div, green, prelude::FluentBuilder, px, red,
+    relative, size, yellow,
 };
 
 pub struct Layout {
@@ -18,7 +22,7 @@ impl Layout {
 
 impl Render for Layout {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let state = window.use_keyed_state("layout-left", cx, |_, _| ResizeState::default());
+        let state = window.use_keyed_state("layout-left", cx, |_, _| ResizableState::default());
         let width = state.read(cx).width;
         div().v_flex().size_full().child(self.bar.clone()).child(
             div()
@@ -29,7 +33,7 @@ impl Render for Layout {
                         .flex_none()
                         .map(|this| match width {
                             Some(width) => this.flex_basis(width),
-                            None => this.w_1_5(),
+                            None => this.w(relative(0.2)),
                         })
                         .h_full()
                         .child("left")
@@ -41,9 +45,6 @@ impl Render for Layout {
                                         state.update(cx, |state, cx| {
                                             println!("left bounds: {:?}", bounds);
                                             state.bounds = bounds;
-                                            if state.width.is_none() {
-                                                state.width = Some(bounds.size.width);
-                                            }
                                         })
                                     }
                                 },
@@ -65,22 +66,24 @@ impl Render for Layout {
                         .justify_center()
                         .child(div().h_full().w(px(1.)).bg(cx.theme().border))
                         .on_drag(
-                            ResizeDrag::new(),
-                            move |resize_drag: &ResizeDrag, position, _, cx| {
+                            ResizableDrag::new().visible(),
+                            |resize_drag: &ResizableDrag, position, _, cx| {
                                 println!("on drag: {:?}", position);
                                 cx.new(|_| resize_drag.position(position))
                             },
                         )
-                        .on_drag_move(cx.listener(move |_, drag: &DragMoveEvent<ResizeDrag>, _, cx| {
-                            let event = &drag.event;
-                            let resize_drag = drag.dragged_item();
-                            println!("drag move: {event:?}, {resize_drag:?}");
-                            state.update(cx, |state, _| {
-                                let width = event.position.x - state.bounds.left();
-                                println!("drag width: {:?}", width);
-                                state.width = Some(width);
-                            });
-                        }))
+                        .on_drag_move(cx.listener(
+                            move |_, drag: &DragMoveEvent<ResizableDrag>, _, cx| {
+                                let event = &drag.event;
+                                let resize_drag = drag.dragged_item();
+                                println!("drag move: {event:?}, {resize_drag:?}");
+                                state.update(cx, |state, _| {
+                                    let width = event.position.x - state.bounds.left();
+                                    println!("drag width: {:?}", width);
+                                    state.width = Some(width);
+                                });
+                            },
+                        ))
                         .child({
                             canvas(
                                 {
@@ -187,19 +190,119 @@ impl Render for Layout {
     }
 }
 
+#[derive(IntoElement)]
+struct ResizablePanel {
+    id: ElementId,
+    initial: Length,
+    left: AnyView,
+    right: AnyView,
+}
+
+impl ResizablePanel {
+    pub fn new(id: impl Into<ElementId>, left: AnyView, initial: Length, right: AnyView) -> Self {
+        Self {
+            id: id.into(),
+            initial: initial,
+            left: left,
+            right: right,
+        }
+    }
+}
+
+impl RenderOnce for ResizablePanel {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| ResizableState::default());
+        let width = state.read(cx).width;
+        div()
+            .h_flex()
+            .size_full()
+            .child(
+                div()
+                    .flex_none()
+                    .map(|this| match width {
+                        Some(width) => this.flex_basis(width),
+                        None => this.w(self.initial),
+                    })
+                    .h_full()
+                    .child(self.left)
+                    .child({
+                        canvas(
+                            {
+                                let state = state.clone();
+                                move |bounds, _, cx| {
+                                    state.update(cx, |state, cx| {
+                                        println!("left bounds: {:?}", bounds);
+                                        state.bounds = bounds;
+                                    })
+                                }
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .size_full()
+                    })
+                    .bg(red()),
+            )
+            .child(
+                div()
+                    .id(self.id)
+                    .flex()
+                    .flex_none()
+                    .flex_basis(px(4.))
+                    .h_full()
+                    .bg(cx.theme().background)
+                    .cursor_col_resize()
+                    .justify_center()
+                    .child(div().h_full().w(px(1.)).bg(cx.theme().border))
+                    .on_drag(
+                        ResizableDrag::new().visible(),
+                        move |resize_drag: &ResizableDrag, position, _, cx| {
+                            println!("on drag: {:?}", position);
+                            cx.new(|_| resize_drag.position(position))
+                        },
+                    )
+                    .on_drag_move(
+                        // cx.listener(
+                        move |drag: &DragMoveEvent<ResizableDrag>, _, cx| {
+                            let event = &drag.event;
+                            let resize_drag = drag.dragged_item();
+                            println!("drag move: {event:?}, {resize_drag:?}");
+                            state.update(cx, |state, _| {
+                                let width = event.position.x - state.bounds.left();
+                                println!("drag width: {:?}", width);
+                                state.width = Some(width);
+                            });
+                        },
+                    )
+                    .child({
+                        canvas(
+                            {
+                                move |bounds, _, cx| {
+                                    println!("resize bounds: {:?}", bounds);
+                                }
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full()
+                    }),
+            )
+            .child(self.right)
+    }
+}
+
 #[derive(Default)]
-struct ResizeState {
+struct ResizableState {
     width: Option<Pixels>,
     bounds: Bounds<Pixels>,
 }
 
 #[derive(Clone, Copy)]
-struct ResizeDrag {
+struct ResizableDrag {
     visible: bool,
     position: Point<Pixels>,
 }
 
-impl ResizeDrag {
+impl ResizableDrag {
     fn new() -> Self {
         Self {
             visible: false,
@@ -218,7 +321,7 @@ impl ResizeDrag {
     }
 }
 
-impl Render for ResizeDrag {
+impl Render for ResizableDrag {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let size = size(px(120.), px(50.));
         div()
@@ -231,10 +334,9 @@ impl Render for ResizeDrag {
                     .items_center()
                     .w(size.width)
                     .h(size.height)
-                    .bg(cx.theme().primary_hover.opacity(0.5))
-                    .text_color(gpui::white())
-                    .text_xs()
-                    .shadow_md(),
+                    .when(self.visible, |this| {
+                        this.bg(cx.theme().primary_hover.opacity(0.5)).shadow_md()
+                    }),
             )
     }
 }
