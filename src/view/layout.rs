@@ -28,14 +28,50 @@ impl Render for Layout {
             .child(ResizablePanel::new(
                 "left",
                 relative(0.2),
-                div().size_full().bg(gpui::black()).child("left"),
+                div().size_full().bg(gpui::red()).child("left"),
                 div()
                     .h_flex()
                     .size_full()
-                    .child(div().flex_none().w_1_2().h_full().child(play(cx)))
-                    .child(Divider::vertical())
+                    .child(
+                        div()
+                            .flex_none()
+                            .w_1_2()
+                            .h_full()
+                            .child(play(cx))
+                            .bg(gpui::yellow())
+                            .child({
+                                canvas(
+                                    |bounds, _, _| {
+                                        println!("center yellow bounds: {:?}", bounds);
+                                    },
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .size_full()
+                            }),
+                    )
+                    // .child(Divider::vertical())
                     .bg(gpui::green())
-                    .child(div().size_full().bg(gpui::black()).child("right")),
+                    .child({
+                        canvas(
+                            |bounds, _, _| {
+                                println!("all green bounds: {:?}", bounds);
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full()
+                    })
+                    .child(div().size_full().child("right").bg(gpui::black()).child({
+                        canvas(
+                            |bounds, _, _| {
+                                println!("right black bounds: {:?}", bounds);
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full()
+                    })),
             ))
     }
 }
@@ -156,6 +192,16 @@ impl RenderOnce for ResizablePanel {
             div()
                 .h_flex()
                 .size_full()
+                .child({
+                    canvas(
+                        |bounds, _, _| {
+                            println!("ResizablePanel bounds: {:?}", bounds);
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .size_full()
+                })
                 .child(
                     div()
                         .flex_none()
@@ -177,6 +223,7 @@ impl RenderOnce for ResizablePanel {
                                 },
                                 |_, _, _, _| {},
                             )
+                            .absolute()
                             .size_full()
                         }),
                 )

@@ -1,5 +1,8 @@
-use super::{ActiveTheme, Theme, actions};
-use gpui::{AnyView, App, Context, IntoElement, ParentElement, Render, Styled, Window, div};
+use super::{ActiveTheme, Bar, Theme, actions};
+use gpui::{
+    AnyView, App, Bounds, Context, IntoElement, ParentElement, Render, Styled, Window,
+    WindowBounds, WindowKind, WindowOptions, div,
+};
 
 pub struct Workspace {
     view: AnyView,
@@ -10,7 +13,7 @@ impl Workspace {
         Self { view }
     }
 
-    pub fn init(cx: &mut App) {
+    pub fn init(cx: &mut App) -> WindowOptions {
         Theme::init(cx);
         actions::init(cx);
         cx.on_window_closed(|cx| {
@@ -19,6 +22,24 @@ impl Workspace {
             }
         })
         .detach();
+        Self::options(cx)
+    }
+
+    fn options(cx: &mut App) -> WindowOptions {
+        let window_bounds = cx.primary_display().map(|display| {
+            let mut size = display.bounds().size;
+            println!("Display size: {:?}", size);
+            size.width = size.width * 0.8;
+            size.height = size.height * 0.8;
+            let bounds = Bounds::centered(None, size, cx);
+            WindowBounds::Windowed(bounds)
+        });
+        WindowOptions {
+            window_bounds,
+            titlebar: Bar::options(),
+            kind: WindowKind::Normal,
+            ..Default::default()
+        }
     }
 }
 
@@ -33,5 +54,15 @@ impl Render for Workspace {
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .child(self.view.clone())
+            .child({
+                gpui::canvas(
+                    |bounds, _, _| {
+                        println!("Workspace bounds: {:?}", bounds);
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full()
+            })
     }
 }

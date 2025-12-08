@@ -15,10 +15,10 @@ mod traits;
 mod workspace;
 
 pub use assets::Assets;
-pub use bar::Bar;
 pub use layout::Layout;
 pub use workspace::Workspace;
 
+use bar::Bar;
 use bar::MenuBar;
 use bar::TitleBar;
 use button::Button;
