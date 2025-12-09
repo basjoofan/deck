@@ -2,10 +2,10 @@ use super::{
     ActiveTheme, Button, Clickable, Divider, Icon, MenuBar, Popover, StyledExt, Theme, ThemeMode,
 };
 use gpui::{
-    AnyElement, App, AppContext, Bounds, Context, DefiniteLength, Div, DragMoveEvent, ElementId,
-    Entity, Half, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render,
-    RenderOnce, StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder,
-    px, relative, size,
+    AnyElement, App, AppContext, Bounds, Context, DefiniteLength, DragMoveEvent, ElementId, Entity,
+    Half, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render, RenderOnce,
+    StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder, px, relative,
+    size,
 };
 
 pub struct Layout {
@@ -20,144 +20,132 @@ impl Layout {
 }
 
 impl Render for Layout {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
             .v_flex()
             .size_full()
             .child(self.bar.clone())
             .child(ResizablePanel::new(
-                "left",
+                "resizable",
                 relative(0.2),
-                div().size_full().bg(gpui::red()).child("left"),
-                div()
-                    .h_flex()
-                    .size_full()
-                    .child(
-                        div()
-                            .flex_none()
-                            .w_1_2()
-                            .h_full()
-                            .child(play(cx))
-                            .bg(gpui::yellow())
-                            .child({
-                                canvas(
-                                    |bounds, _, _| {
-                                        println!("center yellow bounds: {:?}", bounds);
-                                    },
-                                    |_, _, _, _| {},
-                                )
-                                .absolute()
-                                .size_full()
-                            }),
-                    )
-                    // .child(Divider::vertical())
-                    .bg(gpui::green())
-                    .child({
-                        canvas(
-                            |bounds, _, _| {
-                                println!("all green bounds: {:?}", bounds);
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .size_full()
-                    })
-                    .child(div().size_full().child("right").bg(gpui::black()).child({
-                        canvas(
-                            |bounds, _, _| {
-                                println!("right black bounds: {:?}", bounds);
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .size_full()
-                    })),
+                div().size_full().child("left"),
+                Right::default(),
             ))
     }
 }
 
-fn play(cx: &mut Context<Layout>) -> Div {
-    div()
-        .v_flex()
-        .gap_2()
-        .child(div().child("Hello, World!"))
-        .child(
-            div()
-                .h_flex()
-                .flex_wrap()
-                .justify_center()
-                .items_center()
-                .w_full()
-                .gap_4()
-                .child(Button::new("Button Icon 1").ghost().icon(Icon::Github))
-                .child(
-                    Button::new("Button Label")
-                        .label("Github")
-                        .primary()
-                        .on_click(|_, _, _| {
-                            println!("Button Github clicked");
-                        }),
+#[derive(IntoElement, Default)]
+struct Right {}
+
+impl RenderOnce for Right {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // TODO: Right panel is split into two halves, use w_1_2 seems to a bug
+        let state = window.use_keyed_state("half", cx, |_, _| Pixels::default());
+        let width = *state.read(cx);
+        div()
+            .h_flex()
+            .size_full()
+            .child({
+                canvas(
+                    move |bounds, _, cx| {
+                        state.update(cx, |width, _| {
+                            *width = bounds.size.width / 2.;
+                        })
+                    },
+                    |_, _, _, _| {},
                 )
-                .child(
-                    Button::new("Button Icon Label 1")
-                        .icon(Icon::Github)
-                        .label("Github"),
-                ),
-        )
-        .child(Button::new("Button Icon 2").ghost().icon(Icon::Github))
-        .child(Button::new("Button Label").primary().label("Github"))
-        .child(
-            Button::new("Button Icon Label 2")
-                .icon(Icon::Github)
-                .label("Github"),
-        )
-        .child(
-            Button::new("Button About")
-                .icon(Icon::Info)
-                .label("About")
-                .on_click(|_, window, cx| {
-                    println!("Button About clicked");
-                    window.dispatch_action(Box::new(super::actions::About), cx);
-                }),
-        )
-        .child(
-            Button::new("Change Theme")
-                .icon(match cx.theme().mode {
-                    ThemeMode::Light => Icon::Sun,
-                    ThemeMode::Dark => Icon::Moon,
-                })
-                .label(match cx.theme().mode {
-                    ThemeMode::Light => "Change to Dark",
-                    ThemeMode::Dark => "Change to Light",
-                })
-                .on_click(|_, window, cx| {
-                    let mode = match cx.theme().mode {
-                        ThemeMode::Light => ThemeMode::Dark,
-                        ThemeMode::Dark => ThemeMode::Light,
-                    };
-                    Theme::change(mode, Some(window), cx);
-                }),
-        )
-        .child(
-            div()
-                .h_flex()
-                .flex_wrap()
-                .justify_center()
-                .items_center()
-                .w_full()
-                .gap_4()
-                .child(
-                    Popover::new("Popover")
-                        .trigger(Button::new("Button Popover").label("Popover"))
-                        .child("Hello, this is a Popover.")
-                        .child("You can put any content here."),
-                ),
-        )
-        .child(
-            div()
+                .absolute()
                 .size_full()
-                .child(Divider::horizontal().label("label")),
-        )
+            })
+            .child(div().flex_none().w(width).h_full().child(Play::default()))
+            .child(Divider::vertical())
+            .child(div().size_full().child("right"))
+    }
+}
+
+#[derive(IntoElement, Default)]
+struct Play {}
+
+impl RenderOnce for Play {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        div()
+            .v_flex()
+            .gap_2()
+            .child(div().child("Hello, World!"))
+            .child(
+                div()
+                    .h_flex()
+                    .flex_wrap()
+                    .justify_center()
+                    .items_center()
+                    .w_full()
+                    .gap_4()
+                    .child(Button::new("Button Icon 1").ghost().icon(Icon::Github))
+                    .child(
+                        Button::new("Button Label")
+                            .label("Github")
+                            .primary()
+                            .on_click(|_, _, _| {
+                                println!("Button Github clicked");
+                            }),
+                    )
+                    .child(
+                        Button::new("Button Icon Label 1")
+                            .icon(Icon::Github)
+                            .label("Github"),
+                    ),
+            )
+            .child(Button::new("Button Icon 2").ghost().icon(Icon::Github))
+            .child(Button::new("Button Label").primary().label("Github"))
+            .child(
+                Button::new("Button Icon Label 2")
+                    .icon(Icon::Github)
+                    .label("Github"),
+            )
+            .child(
+                Button::new("Button About")
+                    .icon(Icon::Info)
+                    .label("About")
+                    .on_click(|_, window, cx| {
+                        println!("Button About clicked");
+                        window.dispatch_action(Box::new(super::actions::About), cx);
+                    }),
+            )
+            .child(
+                Button::new("Change Theme")
+                    .icon(match cx.theme().mode {
+                        ThemeMode::Light => Icon::Sun,
+                        ThemeMode::Dark => Icon::Moon,
+                    })
+                    .label(match cx.theme().mode {
+                        ThemeMode::Light => "Change to Dark",
+                        ThemeMode::Dark => "Change to Light",
+                    })
+                    .on_click(|_, window, cx| {
+                        let mode = match cx.theme().mode {
+                            ThemeMode::Light => ThemeMode::Dark,
+                            ThemeMode::Dark => ThemeMode::Light,
+                        };
+                        Theme::change(mode, Some(window), cx);
+                    }),
+            )
+            .child(
+                div()
+                    .h_flex()
+                    .flex_wrap()
+                    .justify_center()
+                    .items_center()
+                    .w_full()
+                    .gap_4()
+                    .child(
+                        Popover::new("Popover")
+                            .trigger(Button::new("Button Popover").label("Popover"))
+                            .child("Hello, this is a Popover.")
+                            .child("You can put any content here."),
+                    ),
+            )
+            .child(div().size_full().child(Divider::horizontal()))
+    }
 }
 
 #[derive(IntoElement)]
@@ -177,7 +165,7 @@ impl ResizablePanel {
     ) -> Self {
         Self {
             id: id.into(),
-            initial: initial,
+            initial,
             left: left.into_any_element(),
             right: right.into_any_element(),
         }
@@ -192,21 +180,11 @@ impl RenderOnce for ResizablePanel {
             div()
                 .h_flex()
                 .size_full()
-                .child({
-                    canvas(
-                        |bounds, _, _| {
-                            println!("ResizablePanel bounds: {:?}", bounds);
-                        },
-                        |_, _, _, _| {},
-                    )
-                    .absolute()
-                    .size_full()
-                })
                 .child(
                     div()
                         .flex_none()
                         .map(|this| match width {
-                            Some(width) => this.flex_basis(width),
+                            Some(width) => this.w(width),
                             None => this.w(self.initial),
                         })
                         .h_full()
@@ -231,7 +209,7 @@ impl RenderOnce for ResizablePanel {
                     div()
                         .id(self.id)
                         .flex_none()
-                        .flex_basis(px(4.))
+                        .w(px(4.))
                         .h_full()
                         .bg(cx.theme().background)
                         .cursor_col_resize()

@@ -28,9 +28,8 @@ impl Workspace {
     fn options(cx: &mut App) -> WindowOptions {
         let window_bounds = cx.primary_display().map(|display| {
             let mut size = display.bounds().size;
-            println!("Display size: {:?}", size);
-            size.width = size.width * 0.8;
-            size.height = size.height * 0.8;
+            size.width *= 0.8;
+            size.height *= 0.8;
             let bounds = Bounds::centered(None, size, cx);
             WindowBounds::Windowed(bounds)
         });
@@ -54,15 +53,5 @@ impl Render for Workspace {
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .child(self.view.clone())
-            .child({
-                gpui::canvas(
-                    |bounds, _, _| {
-                        println!("Workspace bounds: {:?}", bounds);
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .size_full()
-            })
     }
 }
