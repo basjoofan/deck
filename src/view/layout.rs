@@ -58,7 +58,6 @@ impl RenderOnce for Right {
                 .size_full()
             })
             .child(div().flex_none().w(width).h_full().child(Play::default()))
-            .child(Divider::vertical())
             .child(div().size_full().child("right"))
     }
 }
@@ -144,7 +143,16 @@ impl RenderOnce for Play {
                             .child("You can put any content here."),
                     ),
             )
-            .child(div().size_full().child(Divider::horizontal()))
+            .child(Divider::horizontal().dashed())
+            .child(
+                div()
+                    .size(px(20.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(gpui::yellow())
+                    .child(Divider::vertical()),
+            )
     }
 }
 
