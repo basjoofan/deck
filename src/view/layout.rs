@@ -28,9 +28,18 @@ impl Render for Layout {
             .child(ResizablePanel::new(
                 "resizable",
                 relative(0.2),
-                div().size_full().child("left"),
+                Left::default(),
                 Right::default(),
             ))
+    }
+}
+
+#[derive(IntoElement, Default)]
+struct Left {}
+
+impl RenderOnce for Left {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        div().size_full().child("left")
     }
 }
 
@@ -58,7 +67,17 @@ impl RenderOnce for Right {
                 .size_full()
             })
             .child(div().flex_none().w(width).h_full().child(Play::default()))
-            .child(div().size_full().child("right"))
+            .child(
+                div().size_full().p_2().child(
+                    div()
+                        .size_full()
+                        .p_2()
+                        .border(px(1.5))
+                        .border_color(cx.theme().border)
+                        .rounded_lg()
+                        .child("right"),
+                ),
+            )
     }
 }
 
@@ -70,6 +89,55 @@ impl RenderOnce for Play {
         div()
             .v_flex()
             .gap_2()
+            .child(
+                div()
+                    .id("input")
+                    .track_focus(&cx.focus_handle())
+                    .cursor_text()
+                    .child("https://httpbingo.org/ip")
+                    .child(Button::new("Send").icon(Icon::Send).on_click(|_, _, cx| {
+                        println!("Send clicked");
+                        cx.background_spawn(async move {
+                            let text = r#"
+                        rq get`
+                            GET https://{host}/get
+                            Host: {host}
+                        `[status == 200];
+                        let host = "httpbin.org";
+                        let response = get->;
+                        response
+                        "#;
+                            let runtime = tokio::runtime::Builder::new_multi_thread()
+                                .enable_all()
+                                .build()
+                                .unwrap();
+                            let handle = runtime.spawn(async move {
+                                let source = lib::Parser::new(text).parse().unwrap();
+                                let mut context = lib::Context::new();
+                                let exprs = &source.exprs;
+                                (
+                                    source.eval_block(&exprs, &mut context).await,
+                                    context.records(),
+                                )
+                            });
+                            match handle.await {
+                                Ok((result, records)) => {
+                                    match result {
+                                        Ok(value) => println!("value: {value}"),
+                                        Err(message) => {
+                                            println!("expr error: {message}");
+                                        }
+                                    };
+                                    for record in records {
+                                        println!("record: {record}");
+                                    }
+                                }
+                                Err(message) => println!("join error: {message}"),
+                            }
+                        })
+                        .detach();
+                    })),
+            )
             .child(div().child("Hello, World!"))
             .child(
                 div()

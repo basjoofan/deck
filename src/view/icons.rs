@@ -11,7 +11,9 @@ pub enum Icon {
     Menu,
     Minimize,
     Moon,
+    New,
     Restore,
+    Send,
     Settings,
     Sun,
 }
