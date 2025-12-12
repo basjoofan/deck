@@ -1,21 +1,30 @@
 use super::{
-    ActiveTheme, Button, Clickable, Divider, Icon, MenuBar, Popover, StyledExt, Theme, ThemeMode,
+    ActiveTheme, Button, Clickable, Divider, Icon, Input, MenuBar, Popover, StyledExt, Theme,
+    ThemeMode,
 };
 use gpui::{
-    AnyElement, App, AppContext, Bounds, Context, DefiniteLength, DragMoveEvent, ElementId, Entity,
-    Half, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render, RenderOnce,
+    AnyView, App, AppContext, Bounds, Context, DefiniteLength, DragMoveEvent, ElementId, Entity,
+    Half, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render,
     StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder, px, relative,
     size,
 };
 
 pub struct Layout {
     bar: Entity<MenuBar>,
+    input: Entity<Input>,
+    panel: Entity<ResizablePanel>,
 }
 
 impl Layout {
     pub fn new(window: &mut Window, cx: &mut App) -> Entity<Self> {
         let bar = MenuBar::new(window, cx);
-        cx.new(|_| Self { bar })
+        let left = Left::new(cx).into();
+        let right = Right::new(cx).into();
+        cx.new(|cx| Self {
+            bar,
+            input: Input::new(cx),
+            panel: ResizablePanel::new(cx, "resizable", relative(0.2), left, right),
+        })
     }
 }
 
@@ -25,29 +34,39 @@ impl Render for Layout {
             .v_flex()
             .size_full()
             .child(self.bar.clone())
-            .child(ResizablePanel::new(
-                "resizable",
-                relative(0.2),
-                Left::default(),
-                Right::default(),
-            ))
+            .child(self.input.clone())
+            .child(self.panel.clone())
     }
 }
 
-#[derive(IntoElement, Default)]
 struct Left {}
 
-impl RenderOnce for Left {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+impl Left {
+    pub fn new(cx: &mut App) -> Entity<Self> {
+        cx.new(|_| Self {})
+    }
+}
+
+impl Render for Left {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().size_full().child("left")
     }
 }
 
-#[derive(IntoElement, Default)]
-struct Right {}
+struct Right {
+    play: Entity<Play>,
+}
 
-impl RenderOnce for Right {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+impl Right {
+    pub fn new(cx: &mut App) -> Entity<Self> {
+        cx.new(|cx| Self {
+            play: Play::new(cx),
+        })
+    }
+}
+
+impl Render for Right {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // TODO: Right panel is split into two halves, use w_1_2 seems to a bug
         let state = window.use_keyed_state("half", cx, |_, _| Pixels::default());
         let width = *state.read(cx);
@@ -66,7 +85,7 @@ impl RenderOnce for Right {
                 .absolute()
                 .size_full()
             })
-            .child(div().flex_none().w(width).h_full().child(Play::default()))
+            .child(div().flex_none().w(width).h_full().child(self.play.clone()))
             .child(
                 div().size_full().p_2().child(
                     div()
@@ -81,24 +100,28 @@ impl RenderOnce for Right {
     }
 }
 
-#[derive(IntoElement, Default)]
-struct Play {}
+struct Play {
+    input: Entity<Input>,
+}
 
-impl RenderOnce for Play {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+impl Play {
+    pub fn new(cx: &mut App) -> Entity<Self> {
+        cx.new(|cx| Self {
+            input: Input::new(cx),
+        })
+    }
+}
+
+impl Render for Play {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .v_flex()
             .gap_2()
-            .child(
-                div()
-                    .id("input")
-                    .track_focus(&cx.focus_handle())
-                    .cursor_text()
-                    .child("https://httpbingo.org/ip")
-                    .child(Button::new("Send").icon(Icon::Send).on_click(|_, _, cx| {
-                        println!("Send clicked");
-                        cx.background_spawn(async move {
-                            let text = r#"
+            .child(self.input.clone())
+            .child(Button::new("Send").icon(Icon::Send).on_click(|_, _, cx| {
+                println!("Send clicked");
+                cx.background_spawn(async move {
+                    let text = r#"
                         rq get`
                             GET https://{host}/get
                             Host: {host}
@@ -107,37 +130,36 @@ impl RenderOnce for Play {
                         let response = get->;
                         response
                         "#;
-                            let runtime = tokio::runtime::Builder::new_multi_thread()
-                                .enable_all()
-                                .build()
-                                .unwrap();
-                            let handle = runtime.spawn(async move {
-                                let source = lib::Parser::new(text).parse().unwrap();
-                                let mut context = lib::Context::new();
-                                let exprs = &source.exprs;
-                                (
-                                    source.eval_block(&exprs, &mut context).await,
-                                    context.records(),
-                                )
-                            });
-                            match handle.await {
-                                Ok((result, records)) => {
-                                    match result {
-                                        Ok(value) => println!("value: {value}"),
-                                        Err(message) => {
-                                            println!("expr error: {message}");
-                                        }
-                                    };
-                                    for record in records {
-                                        println!("record: {record}");
-                                    }
+                    let runtime = tokio::runtime::Builder::new_multi_thread()
+                        .enable_all()
+                        .build()
+                        .unwrap();
+                    let handle = runtime.spawn(async move {
+                        let source = lib::Parser::new(text).parse().unwrap();
+                        let mut context = lib::Context::new();
+                        let exprs = &source.exprs;
+                        (
+                            source.eval_block(&exprs, &mut context).await,
+                            context.records(),
+                        )
+                    });
+                    match handle.await {
+                        Ok((result, records)) => {
+                            match result {
+                                Ok(value) => println!("value: {value}"),
+                                Err(message) => {
+                                    println!("expr error: {message}");
                                 }
-                                Err(message) => println!("join error: {message}"),
+                            };
+                            for record in records {
+                                println!("record: {record}");
                             }
-                        })
-                        .detach();
-                    })),
-            )
+                        }
+                        Err(message) => println!("join error: {message}"),
+                    }
+                })
+                .detach();
+            }))
             .child(div().child("Hello, World!"))
             .child(
                 div()
@@ -224,32 +246,32 @@ impl RenderOnce for Play {
     }
 }
 
-#[derive(IntoElement)]
 struct ResizablePanel {
     id: ElementId,
     initial: DefiniteLength,
-    left: AnyElement,
-    right: AnyElement,
+    left: AnyView,
+    right: AnyView,
 }
 
 impl ResizablePanel {
     pub fn new(
+        cx: &mut App,
         id: impl Into<ElementId>,
         initial: DefiniteLength,
-        left: impl IntoElement,
-        right: impl IntoElement,
-    ) -> Self {
-        Self {
+        left: AnyView,
+        right: AnyView,
+    ) -> Entity<Self> {
+        cx.new(|_| Self {
             id: id.into(),
             initial,
-            left: left.into_any_element(),
-            right: right.into_any_element(),
-        }
+            left,
+            right,
+        })
     }
 }
 
-impl RenderOnce for ResizablePanel {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+impl Render for ResizablePanel {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| ResizableState::default());
         let width = state.read(cx).width;
         div().size_full().child(
@@ -264,7 +286,7 @@ impl RenderOnce for ResizablePanel {
                             None => this.w(self.initial),
                         })
                         .h_full()
-                        .child(self.left)
+                        .child(self.left.clone())
                         .child({
                             canvas(
                                 {
@@ -283,7 +305,7 @@ impl RenderOnce for ResizablePanel {
                 )
                 .child(
                     div()
-                        .id(self.id)
+                        .id(self.id.clone())
                         .flex_none()
                         .w(px(4.))
                         .h_full()
@@ -304,7 +326,7 @@ impl RenderOnce for ResizablePanel {
                             });
                         }),
                 )
-                .child(div().size_full().child(self.right)),
+                .child(div().size_full().child(self.right.clone())),
         )
     }
 }
