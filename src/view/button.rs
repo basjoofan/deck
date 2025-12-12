@@ -1,7 +1,7 @@
 use super::{ActiveTheme, Clickable, Icon, Selectable, StyledExt};
 use gpui::{
-    App, ClickEvent, Div, ElementId, Hsla, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    App, ClickEvent, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement,
+    RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder, svg,
 };
 
@@ -74,6 +74,7 @@ impl Selectable for Button {
 impl RenderOnce for Button {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         self.base
+            .track_focus(&cx.focus_handle())
             .flex()
             .flex_shrink_0()
             .items_center()
@@ -105,11 +106,10 @@ impl RenderOnce for Button {
                     }),
             )
             .when_some(self.on_click, |this, on_click| {
-                this.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                    .on_click(move |event, window, cx| {
-                        cx.stop_propagation();
-                        (on_click)(event, window, cx)
-                    })
+                this.on_click(move |event, window, cx| {
+                    cx.stop_propagation();
+                    (on_click)(event, window, cx);
+                })
             })
     }
 }

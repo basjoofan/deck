@@ -4,9 +4,9 @@ use super::{
 };
 use gpui::{
     AnyView, App, AppContext, Bounds, Context, DefiniteLength, DragMoveEvent, ElementId, Entity,
-    Half, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render,
-    StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder, px, relative,
-    size,
+    FocusHandle, Focusable, Half, InteractiveElement, IntoElement, ParentElement, Pixels, Point,
+    Render, StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder, px,
+    relative, size,
 };
 
 pub struct Layout {
@@ -101,6 +101,7 @@ impl Render for Right {
 }
 
 struct Play {
+    focus_handle: FocusHandle,
     input: Entity<Input>,
 }
 
@@ -108,13 +109,21 @@ impl Play {
     pub fn new(cx: &mut App) -> Entity<Self> {
         cx.new(|cx| Self {
             input: Input::new(cx),
+            focus_handle: cx.focus_handle(),
         })
+    }
+}
+
+impl Focusable for Play {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
     }
 }
 
 impl Render for Play {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
+            .track_focus(&self.focus_handle(cx))
             .v_flex()
             .gap_2()
             .child(self.input.clone())
@@ -184,7 +193,14 @@ impl Render for Play {
                             .label("Github"),
                     ),
             )
-            .child(Button::new("Button Icon 2").ghost().icon(Icon::Github))
+            .child(
+                Button::new("Button Icon 2")
+                    .ghost()
+                    .icon(Icon::Github)
+                    .on_click(|_, _, _| {
+                        println!("Button Github clicked");
+                    }),
+            )
             .child(Button::new("Button Label").primary().label("Github"))
             .child(
                 Button::new("Button Icon Label 2")

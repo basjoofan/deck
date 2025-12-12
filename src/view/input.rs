@@ -343,7 +343,6 @@ impl Element for Text {
             .shape_line(display_text, font_size, &runs, None);
 
         let cursor_pos = line.x_for_index(cursor);
-        println!("selected_range: {:?}, is_empty: {}", selected_range, selected_range.is_empty());
         let (selection, cursor) = if selected_range.is_empty() {
             (
                 None,
