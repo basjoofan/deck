@@ -1,7 +1,9 @@
 use super::{Bar, Panel, Workspace};
-use gpui::{App, PromptLevel, WindowBounds, WindowKind, WindowOptions, actions, px, size};
+use gpui::{
+    App, KeyBinding, PromptLevel, WindowBounds, WindowKind, WindowOptions, actions, px, size,
+};
 
-actions!(
+actions! {
     menu,
     [
         About,
@@ -15,7 +17,7 @@ actions!(
         Report,
         ToggleFullScreen
     ]
-);
+}
 
 pub fn init(cx: &mut App) {
     cx.on_action(|_: &About, cx: &mut App| {
@@ -90,4 +92,10 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &Quit, cx: &mut App| {
         cx.quit();
     });
+    cx.bind_keys([
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("cmd-q", Quit, None),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("alt-f4", Quit, None),
+    ]);
 }

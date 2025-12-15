@@ -1,4 +1,4 @@
-use super::{ActiveTheme, Bar, Theme, actions};
+use super::{ActiveTheme, Bar, Theme, actions, input};
 use gpui::{
     AnyView, App, Bounds, Context, IntoElement, ParentElement, Render, Styled, Window,
     WindowBounds, WindowKind, WindowOptions, div,
@@ -16,6 +16,7 @@ impl Workspace {
     pub fn init(cx: &mut App) -> WindowOptions {
         Theme::init(cx);
         actions::init(cx);
+        input::init(cx);
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() {
                 cx.quit();
