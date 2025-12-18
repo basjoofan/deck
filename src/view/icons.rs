@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use gpui::SharedString;
+use gpui_component::IconNamed;
 use strum::IntoStaticStr;
 
 #[derive(Debug, PartialEq, Eq, Copy, Clone, IntoStaticStr)]
@@ -18,8 +19,8 @@ pub enum Icon {
     Sun,
 }
 
-impl Icon {
-    pub fn path(&self) -> Arc<str> {
+impl IconNamed for Icon {
+    fn path(self) -> SharedString {
         let name: &'static str = self.into();
         format!("icons/{name}.svg").into()
     }
@@ -28,5 +29,5 @@ impl Icon {
 #[test]
 fn test_icon_path() {
     let icon = Icon::Close;
-    assert_eq!(icon.path(), "icons/close.svg".into());
+    assert_eq!(icon.path(), "icons/close.svg");
 }

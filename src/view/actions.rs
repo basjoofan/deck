@@ -1,6 +1,7 @@
-use super::{Bar, Panel, Workspace};
+use super::Workspace;
 use gpui::{
-    App, KeyBinding, PromptLevel, WindowBounds, WindowKind, WindowOptions, actions, px, size,
+    App, KeyBinding, Menu, MenuItem, PromptLevel, WindowBounds, WindowKind, WindowOptions, actions,
+    px, size,
 };
 
 actions! {
@@ -20,6 +21,36 @@ actions! {
 }
 
 pub fn init(cx: &mut App) {
+    cx.set_menus(vec![
+        Menu {
+            name: env!("CARGO_BIN_NAME").into(),
+            items: vec![
+                MenuItem::action("About", About),
+                MenuItem::action("Check for updates...", Check),
+                MenuItem::Separator,
+                MenuItem::action("Settings", Settings),
+                MenuItem::Separator,
+                MenuItem::action("Quit", Quit),
+            ],
+        },
+        Menu {
+            name: "File".into(),
+            items: vec![
+                MenuItem::action("New", New),
+                MenuItem::action("Open...", Open),
+                MenuItem::Separator,
+                MenuItem::action("Close", Close),
+            ],
+        },
+        Menu {
+            name: "Help".into(),
+            items: vec![
+                MenuItem::action("Documentation", Documentation),
+                MenuItem::action("Report issue", Report),
+            ],
+        },
+    ]);
+
     cx.on_action(|_: &About, cx: &mut App| {
         match cx.active_window().and_then(|w| w.downcast::<Workspace>()) {
             Some(workspace) => {
@@ -59,35 +90,35 @@ pub fn init(cx: &mut App) {
         }
     });
 
-    cx.on_action(|_: &Settings, cx: &mut App| {
-        let panel = cx
-            .windows()
-            .into_iter()
-            .find_map(|window| window.downcast::<Panel>());
-        match panel {
-            Some(panel) => {
-                panel
-                    .update(cx, |_, window, _| {
-                        window.activate_window();
-                    })
-                    .ok();
-            }
-            None => {
-                let default_bounds = size(px(600.0), px(500.0));
-                cx.open_window(
-                    WindowOptions {
-                        kind: WindowKind::Floating,
-                        window_min_size: Some(default_bounds),
-                        window_bounds: Some(WindowBounds::centered(default_bounds, cx)),
-                        titlebar: Bar::options(),
-                        ..Default::default()
-                    },
-                    Panel::new,
-                )
-                .ok();
-            }
-        }
-    });
+    // cx.on_action(|_: &Settings, cx: &mut App| {
+    //     let panel = cx
+    //         .windows()
+    //         .into_iter()
+    //         .find_map(|window| window.downcast::<Panel>());
+    //     match panel {
+    //         Some(panel) => {
+    //             panel
+    //                 .update(cx, |_, window, _| {
+    //                     window.activate_window();
+    //                 })
+    //                 .ok();
+    //         }
+    //         None => {
+    //             let default_bounds = size(px(600.0), px(500.0));
+    //             cx.open_window(
+    //                 WindowOptions {
+    //                     kind: WindowKind::Floating,
+    //                     window_min_size: Some(default_bounds),
+    //                     window_bounds: Some(WindowBounds::centered(default_bounds, cx)),
+    //                     titlebar: Bar::options(),
+    //                     ..Default::default()
+    //                 },
+    //                 Panel::new,
+    //             )
+    //             .ok();
+    //         }
+    //     }
+    // });
 
     cx.on_action(|_: &Quit, cx: &mut App| {
         cx.quit();
