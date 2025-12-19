@@ -8,6 +8,7 @@ pub enum Icon {
     Close,
     Github,
     Info,
+    Load,
     Maximize,
     Menu,
     Minimize,

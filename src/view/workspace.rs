@@ -2,16 +2,21 @@ use super::{Icon, Runtime, actions};
 use gpui::{
     App, AppContext, AsyncApp, Bounds, Context, Entity, IntoElement, ParentElement, Render,
     SharedString, Styled, TitlebarOptions, Window, WindowBounds, WindowKind, WindowOptions,
-    actions, div, point, prelude::FluentBuilder, px,
+    actions, div, point, prelude::FluentBuilder, px, rems,
 };
 use gpui_component::{
-    ActiveTheme, IndexPath, Root, Sizable, StyledExt, Theme, ThemeMode, TitleBar,
+    ActiveTheme, IndexPath, Root, Sizable, StyledExt, Theme, ThemeMode, TitleBar, blue_500,
     button::{Button, ButtonVariants},
     divider::Divider,
+    green_500,
     input::{Input, InputState},
+    label::Label,
     menu::AppMenuBar,
+    red_500,
     resizable::{h_resizable, resizable_panel},
     select::{Select, SelectState},
+    spinner::Spinner,
+    tab::{Tab, TabBar},
 };
 use lib::Record;
 
@@ -135,7 +140,11 @@ struct Center {
 
 impl Center {
     fn new(right: Entity<Right>, window: &mut Window, cx: &mut App) -> Entity<Self> {
-        let url = cx.new(|cx| InputState::new(window, cx).placeholder("https://example.com"));
+        let url = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("https://example.com")
+                .default_value("https://httpbin.org/")
+        });
         let method = cx.new(|cx| {
             SelectState::new(
                 vec![
@@ -196,7 +205,6 @@ impl Render for Center {
                             .p_2()
                             .child(Button::new("send").ghost().icon(Icon::Send).on_click(
                                 move |_, _, cx| {
-                                    println!("Send clicked");
                                     let right = right.clone();
                                     let url = url.clone().read(cx).value();
                                     let method = method
@@ -219,11 +227,17 @@ impl Render for Center {
 
 struct Right {
     record: Option<Record>,
+    index: usize,
+    sending: bool,
 }
 
 impl Right {
     fn new(_: &mut Window, cx: &mut App) -> Entity<Self> {
-        cx.new(|_| Self { record: None })
+        cx.new(|_| Self {
+            record: None,
+            index: 0,
+            sending: false,
+        })
     }
 }
 
@@ -236,21 +250,111 @@ impl Render for Right {
                 .border(px(1.5))
                 .border_color(cx.theme().border)
                 .rounded_lg()
-                .map(|this| match &self.record {
-                    None => this.child("Click Send to get a response"),
-                    Some(record) => this.child(format!("{record}")),
+                .map(|this| match (&self.record, self.sending) {
+                    (None, false) => this.child("Click Send to get a response"),
+                    (_, true) => this.child(
+                        div()
+                            .h_flex()
+                            .child(Spinner::new().icon(Icon::Load))
+                            .child(" Connecting..."),
+                    ),
+                    (Some(record), false) => {
+                        let response = &record.response;
+                        this.child(
+                            div()
+                                .v_flex()
+                                .child(
+                                    div()
+                                        .h_flex()
+                                        .child(
+                                            Label::new(format!(
+                                                "{} {}",
+                                                response.status, response.reason
+                                            ))
+                                            .map(
+                                                |this| match response.status {
+                                                    200..=299 => this.text_color(green_500()),
+                                                    400..=599 => this.text_color(red_500()),
+                                                    _ => this.text_color(blue_500()),
+                                                },
+                                            ),
+                                        )
+                                        .child(
+                                            Label::new(format!(" • {:?}", record.time.total))
+                                                .text_color(cx.theme().secondary_foreground),
+                                        ),
+                                )
+                                .child(
+                                    TabBar::new("record")
+                                        .size_full()
+                                        .underline()
+                                        .selected_index(self.index)
+                                        .on_click(cx.listener(|this, index: &usize, _, cx| {
+                                            this.index = *index;
+                                            cx.notify();
+                                        }))
+                                        .child(Tab::new().label("Body"))
+                                        .child(Tab::new().label("Headers"))
+                                        .child(Tab::new().label("Asserts")),
+                                )
+                                .map(|this| match self.index {
+                                    0 => this.child(
+                                        div().size_full().child(
+                                            Label::new(format!("{}", response.body))
+                                                .line_height(rems(1.8)),
+                                        ),
+                                    ),
+                                    1 => this.children(response.headers.iter().map(|header| {
+                                        div().h_flex().child(
+                                            Label::new(format!(
+                                                "{}: {}",
+                                                &header.name, &header.value
+                                            ))
+                                            .text_color(cx.theme().secondary_foreground),
+                                        )
+                                    })),
+                                    2 => this.children(record.asserts.iter().map(|assert| {
+                                        div()
+                                            .h_flex()
+                                            .child(
+                                                Label::new(format!("{}  =>  ", assert.expr))
+                                                    .text_color(cx.theme().secondary_foreground),
+                                            )
+                                            .child(Label::new(format!("{}", assert.left)).map(
+                                                |this| match assert.result {
+                                                    true => this.text_color(green_500()),
+                                                    false => this.text_color(red_500()),
+                                                },
+                                            ))
+                                            .child(
+                                                Label::new(format!(
+                                                    " {} {}",
+                                                    assert.compare, assert.right
+                                                ))
+                                                .text_color(cx.theme().secondary_foreground),
+                                            )
+                                    })),
+                                    _ => this.child("unknown context"),
+                                }),
+                        )
+                    }
                 }),
         )
     }
 }
 
 async fn send(cx: &mut AsyncApp, right: Entity<Right>, url: SharedString, method: SharedString) {
+    let _ = right.update(cx, |right, cx| {
+        right.sending = true;
+        cx.notify();
+    });
     let task = Runtime::spawn(cx, async { eval(url, method).await });
     match task {
         Ok(task) => match task.await {
             Ok(Ok(record)) => {
                 let _ = right.update(cx, |right, cx| {
                     right.record = record;
+                    right.sending = false;
                     cx.notify();
                 });
             }
@@ -277,10 +381,7 @@ request->;
     let exprs = &source.exprs;
     let value = source.eval_block(&exprs, &mut context).await;
     match value {
-        Ok(value) => {
-            println!("value: {value}");
-            Ok(context.records().pop())
-        }
+        Ok(_) => Ok(context.records().pop()),
         Err(message) => Err(message),
     }
 }
