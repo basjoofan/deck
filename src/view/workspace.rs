@@ -135,6 +135,9 @@ impl Render for Workspace {
 struct Center {
     url: Entity<InputState>,
     method: Entity<SelectState<Vec<SharedString>>>,
+    index: usize,
+    params: Vec<(Entity<InputState>, Entity<InputState>)>,
+    headers: Entity<Vec<(Entity<InputState>, Entity<InputState>)>>,
     right: Entity<Right>,
 }
 
@@ -143,7 +146,7 @@ impl Center {
         let url = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("https://example.com")
-                .default_value("https://httpbin.org/")
+                .default_value("https://httpbin.org/get")
         });
         let method = cx.new(|cx| {
             SelectState::new(
@@ -161,17 +164,26 @@ impl Center {
                 cx,
             )
         });
-        cx.new(|_| Self { url, method, right })
+        let headers = cx.new(|_| Vec::new());
+        cx.new(|_| Self {
+            url,
+            method,
+            index: 0,
+            params: Vec::new(),
+            headers,
+            right,
+        })
     }
 }
 
 actions!(method, [Copy, Paste, Cut, SearchAll, ToggleCheck]);
 
 impl Render for Center {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let right = self.right.clone();
         let url = self.url.clone();
         let method = self.method.clone();
+        let headers = self.headers.clone();
         div()
             .size_full()
             .p_2()
@@ -200,28 +212,105 @@ impl Render for Center {
                             .flex_1()
                             .child(Input::new(&self.url).appearance(false).pr_3().py_2()),
                     )
-                    .child(
-                        div()
-                            .p_2()
-                            .child(Button::new("send").ghost().icon(Icon::Send).on_click(
-                                move |_, _, cx| {
-                                    let right = right.clone();
-                                    let url = url.clone().read(cx).value();
-                                    let method = method
-                                        .clone()
-                                        .read(cx)
-                                        .selected_value()
-                                        .cloned()
-                                        .unwrap_or("GET".into());
-                                    cx.spawn(async move |cx| {
-                                        send(cx, right, url, method).await;
+                    .child(div().p_2().child(
+                        Button::new("send").ghost().icon(Icon::Send).on_click({
+                            let headers = headers.clone();
+                            move |_, _, cx| {
+                                let right = right.clone();
+                                let url = url.clone().read(cx).value();
+                                let method = method
+                                    .clone()
+                                    .read(cx)
+                                    .selected_value()
+                                    .cloned()
+                                    .unwrap_or("GET".into());
+                                let headers = headers
+                                    .clone()
+                                    .read(cx)
+                                    .iter()
+                                    .map(|(name, value)| {
+                                        (name.read(cx).value(), value.read(cx).value())
                                     })
-                                    .detach();
-                                },
-                            )),
-                    ),
+                                    .filter(|(name, _)| !name.trim().is_empty())
+                                    .map(|(name, value)| format!("    {}: {}\n", name, value))
+                                    .collect::<String>();
+                                cx.spawn(async move |cx| {
+                                    send(cx, right, url, method, headers).await;
+                                })
+                                .detach();
+                            }
+                        }),
+                    )),
             )
-            .child("Center Panel")
+            .child(
+                TabBar::new("request")
+                    .w_full()
+                    .underline()
+                    .selected_index(self.index)
+                    .on_click(cx.listener(|this, index: &usize, _, cx| {
+                        this.index = *index;
+                        cx.notify();
+                    }))
+                    .child(Tab::new().label("Params"))
+                    .child(Tab::new().label("Headers"))
+                    .child(Tab::new().label("Body"))
+                    .child(Tab::new().label("Asserts")),
+            )
+            .map(|this| match self.index {
+                0 => {
+                    let last = self.params.last();
+                    if last.map_or(true, |(name, value)| {
+                        !(name.read(cx).value().is_empty() && value.read(cx).value().is_empty())
+                    }) {
+                        let name =
+                            cx.new(|cx| InputState::new(window, cx).placeholder("param name"));
+                        let value =
+                            cx.new(|cx| InputState::new(window, cx).placeholder("param value"));
+                        self.params.push((name, value));
+                    }
+                    this.child(
+                        div()
+                            .v_flex()
+                            .pt_2()
+                            .gap_2()
+                            .children(self.params.iter().map(|(name, value)| {
+                                div()
+                                    .h_flex()
+                                    .gap_2()
+                                    .child(Input::new(name).pr_3().py_2())
+                                    .child(Input::new(value).pr_3().py_2())
+                            })),
+                    )
+                }
+                1 => {
+                    let last = headers.read(cx).last();
+                    if last.map_or(true, |(name, value)| {
+                        !(name.read(cx).value().is_empty() && value.read(cx).value().is_empty())
+                    }) {
+                        let name =
+                            cx.new(|cx| InputState::new(window, cx).placeholder("header name"));
+                        let value =
+                            cx.new(|cx| InputState::new(window, cx).placeholder("header value"));
+                        headers.update(cx, |headers, _| headers.push((name, value)));
+                    }
+                    this.child(
+                        div()
+                            .v_flex()
+                            .pt_2()
+                            .gap_2()
+                            .children(headers.read(cx).iter().map(|(name, value)| {
+                                div()
+                                    .h_flex()
+                                    .gap_2()
+                                    .child(Input::new(name).pr_3().py_2())
+                                    .child(Input::new(value).pr_3().py_2())
+                            })),
+                    )
+                }
+                2 => this.child("Body Panel"),
+                3 => this.child("Asserts Panel"),
+                _ => this.child("unknown tab"),
+            })
     }
 }
 
@@ -286,7 +375,7 @@ impl Render for Right {
                                 )
                                 .child(
                                     TabBar::new("record")
-                                        .size_full()
+                                        .w_full()
                                         .underline()
                                         .selected_index(self.index)
                                         .on_click(cx.listener(|this, index: &usize, _, cx| {
@@ -300,7 +389,7 @@ impl Render for Right {
                                 .map(|this| match self.index {
                                     0 => this.child(
                                         div().size_full().child(
-                                            Label::new(format!("{}", response.body))
+                                            Label::new(response.body.to_string())
                                                 .line_height(rems(1.8)),
                                         ),
                                     ),
@@ -320,7 +409,7 @@ impl Render for Right {
                                                 Label::new(format!("{}  =>  ", assert.expr))
                                                     .text_color(cx.theme().secondary_foreground),
                                             )
-                                            .child(Label::new(format!("{}", assert.left)).map(
+                                            .child(Label::new(assert.left.to_string()).map(
                                                 |this| match assert.result {
                                                     true => this.text_color(green_500()),
                                                     false => this.text_color(red_500()),
@@ -334,7 +423,7 @@ impl Render for Right {
                                                 .text_color(cx.theme().secondary_foreground),
                                             )
                                     })),
-                                    _ => this.child("unknown context"),
+                                    _ => this.child("unknown tab"),
                                 }),
                         )
                     }
@@ -343,12 +432,18 @@ impl Render for Right {
     }
 }
 
-async fn send(cx: &mut AsyncApp, right: Entity<Right>, url: SharedString, method: SharedString) {
+async fn send(
+    cx: &mut AsyncApp,
+    right: Entity<Right>,
+    url: SharedString,
+    method: SharedString,
+    headers: String,
+) {
     let _ = right.update(cx, |right, cx| {
         right.sending = true;
         cx.notify();
     });
-    let task = Runtime::spawn(cx, async { eval(url, method).await });
+    let task = Runtime::spawn(cx, async { eval(url, method, headers).await });
     match task {
         Ok(task) => match task.await {
             Ok(Ok(record)) => {
@@ -367,19 +462,25 @@ async fn send(cx: &mut AsyncApp, right: Entity<Right>, url: SharedString, method
     }
 }
 
-async fn eval(url: SharedString, method: SharedString) -> Result<Option<Record>, String> {
+async fn eval(
+    url: SharedString,
+    method: SharedString,
+    headers: String,
+) -> Result<Option<Record>, String> {
     let text = format!(
         r#"
 rq request`
     {method} {url}
+{headers}
 `[status == 200];
 request->;
 "#
     );
+    println!("{}", text);
     let source = lib::Parser::new(&text).parse().unwrap();
     let mut context = lib::Context::new();
     let exprs = &source.exprs;
-    let value = source.eval_block(&exprs, &mut context).await;
+    let value = source.eval_block(exprs, &mut context).await;
     match value {
         Ok(_) => Ok(context.records().pop()),
         Err(message) => Err(message),

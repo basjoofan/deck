@@ -28,7 +28,7 @@ impl Runtime {
     {
         cx.read_global(|runtime: &Runtime, cx| {
             let join_handle = runtime.inner.spawn(f);
-            cx.background_spawn(async move { join_handle.await })
+            cx.background_spawn(join_handle)
         })
     }
 }
