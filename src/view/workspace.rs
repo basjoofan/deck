@@ -18,7 +18,7 @@ use gpui_component::{
     spinner::Spinner,
     tab::{Tab, TabBar},
 };
-use lib::Record;
+use lib::{Record, Serializer};
 
 pub struct Workspace {
     menu_bar: Entity<AppMenuBar>,
@@ -136,7 +136,7 @@ struct Center {
     url: Entity<InputState>,
     method: Entity<SelectState<Vec<SharedString>>>,
     index: usize,
-    params: Vec<(Entity<InputState>, Entity<InputState>)>,
+    params: Entity<Vec<(Entity<InputState>, Entity<InputState>)>>,
     headers: Entity<Vec<(Entity<InputState>, Entity<InputState>)>>,
     right: Entity<Right>,
 }
@@ -165,11 +165,12 @@ impl Center {
             )
         });
         let headers = cx.new(|_| Vec::new());
+        let params = cx.new(|_| Vec::new());
         cx.new(|_| Self {
             url,
             method,
             index: 0,
-            params: Vec::new(),
+            params,
             headers,
             right,
         })
@@ -180,10 +181,10 @@ actions!(method, [Copy, Paste, Cut, SearchAll, ToggleCheck]);
 
 impl Render for Center {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let right = self.right.clone();
-        let url = self.url.clone();
-        let method = self.method.clone();
-        let headers = self.headers.clone();
+        // let right = self.right.clone();
+        // let url = self.url.clone();
+        // let method = self.method.clone();
+        // let headers = self.headers.clone();
         div()
             .size_full()
             .p_2()
@@ -214,26 +215,46 @@ impl Render for Center {
                     )
                     .child(div().p_2().child(
                         Button::new("send").ghost().icon(Icon::Send).on_click({
-                            let headers = headers.clone();
+                            let right = self.right.clone();
+                            let mut url = self.url.read(cx).value().trim().to_string();
+                            let method = self
+                                .method
+                                .read(cx)
+                                .selected_value()
+                                .cloned()
+                                .unwrap_or("GET".into())
+                                .to_string();
+                            let mut serializer = Serializer::new();
+                            for (name, value) in self.params.read(cx).iter() {
+                                let name = name.read(cx).value();
+                                let value = value.read(cx).value();
+                                if !name.trim().is_empty() {
+                                    serializer.append(name.trim(), &value);
+                                }
+                            }
+                            let encoded = serializer.finish();
+                            if let Ok(encoded) = String::from_utf8(encoded) {
+                                url.push('?');
+                                url.push_str(&encoded);
+                            }
+                            let headers = self
+                                .headers
+                                .clone()
+                                .read(cx)
+                                .iter()
+                                .map(|(name, value)| {
+                                    (name.read(cx).value(), value.read(cx).value())
+                                })
+                                .filter(|(name, _)| !name.trim().is_empty())
+                                .map(|(name, value)| {
+                                    format!("    {}: {}\n", name.trim(), value.trim())
+                                })
+                                .collect::<String>();
                             move |_, _, cx| {
                                 let right = right.clone();
-                                let url = url.clone().read(cx).value();
-                                let method = method
-                                    .clone()
-                                    .read(cx)
-                                    .selected_value()
-                                    .cloned()
-                                    .unwrap_or("GET".into());
-                                let headers = headers
-                                    .clone()
-                                    .read(cx)
-                                    .iter()
-                                    .map(|(name, value)| {
-                                        (name.read(cx).value(), value.read(cx).value())
-                                    })
-                                    .filter(|(name, _)| !name.trim().is_empty())
-                                    .map(|(name, value)| format!("    {}: {}\n", name, value))
-                                    .collect::<String>();
+                                let url = url.clone();
+                                let method = method.clone();
+                                let headers = headers.clone();
                                 cx.spawn(async move |cx| {
                                     send(cx, right, url, method, headers).await;
                                 })
@@ -258,54 +279,48 @@ impl Render for Center {
             )
             .map(|this| match self.index {
                 0 => {
-                    let last = self.params.last();
-                    if last.map_or(true, |(name, value)| {
+                    let last = self.params.read(cx).last();
+                    if last.is_none_or(|(name, value)| {
                         !(name.read(cx).value().is_empty() && value.read(cx).value().is_empty())
                     }) {
                         let name =
                             cx.new(|cx| InputState::new(window, cx).placeholder("param name"));
                         let value =
                             cx.new(|cx| InputState::new(window, cx).placeholder("param value"));
-                        self.params.push((name, value));
+                        self.params
+                            .update(cx, |params, _| params.push((name, value)));
                     }
-                    this.child(
-                        div()
-                            .v_flex()
-                            .pt_2()
-                            .gap_2()
-                            .children(self.params.iter().map(|(name, value)| {
-                                div()
-                                    .h_flex()
-                                    .gap_2()
-                                    .child(Input::new(name).pr_3().py_2())
-                                    .child(Input::new(value).pr_3().py_2())
-                            })),
-                    )
+                    this.child(div().v_flex().pt_2().gap_2().children(
+                        self.params.read(cx).iter().map(|(name, value)| {
+                            div()
+                                .h_flex()
+                                .gap_2()
+                                .child(Input::new(name).pr_3().py_2())
+                                .child(Input::new(value).pr_3().py_2())
+                        }),
+                    ))
                 }
                 1 => {
-                    let last = headers.read(cx).last();
-                    if last.map_or(true, |(name, value)| {
+                    let last = self.headers.read(cx).last();
+                    if last.is_none_or(|(name, value)| {
                         !(name.read(cx).value().is_empty() && value.read(cx).value().is_empty())
                     }) {
                         let name =
                             cx.new(|cx| InputState::new(window, cx).placeholder("header name"));
                         let value =
                             cx.new(|cx| InputState::new(window, cx).placeholder("header value"));
-                        headers.update(cx, |headers, _| headers.push((name, value)));
+                        self.headers
+                            .update(cx, |headers, _| headers.push((name, value)));
                     }
-                    this.child(
-                        div()
-                            .v_flex()
-                            .pt_2()
-                            .gap_2()
-                            .children(headers.read(cx).iter().map(|(name, value)| {
-                                div()
-                                    .h_flex()
-                                    .gap_2()
-                                    .child(Input::new(name).pr_3().py_2())
-                                    .child(Input::new(value).pr_3().py_2())
-                            })),
-                    )
+                    this.child(div().v_flex().pt_2().gap_2().children(
+                        self.headers.read(cx).iter().map(|(name, value)| {
+                            div()
+                                .h_flex()
+                                .gap_2()
+                                .child(Input::new(name).pr_3().py_2())
+                                .child(Input::new(value).pr_3().py_2())
+                        }),
+                    ))
                 }
                 2 => this.child("Body Panel"),
                 3 => this.child("Asserts Panel"),
@@ -435,8 +450,8 @@ impl Render for Right {
 async fn send(
     cx: &mut AsyncApp,
     right: Entity<Right>,
-    url: SharedString,
-    method: SharedString,
+    url: String,
+    method: String,
     headers: String,
 ) {
     let _ = right.update(cx, |right, cx| {
@@ -462,11 +477,7 @@ async fn send(
     }
 }
 
-async fn eval(
-    url: SharedString,
-    method: SharedString,
-    headers: String,
-) -> Result<Option<Record>, String> {
+async fn eval(url: String, method: String, headers: String) -> Result<Option<Record>, String> {
     let text = format!(
         r#"
 rq request`
