@@ -135,9 +135,10 @@ impl Render for Workspace {
 struct Center {
     url: Entity<InputState>,
     method: Entity<SelectState<Vec<SharedString>>>,
-    index: usize,
+    index: (usize, usize),
     params: Entity<Vec<(Entity<InputState>, Entity<InputState>)>>,
     headers: Entity<Vec<(Entity<InputState>, Entity<InputState>)>>,
+    body: Entity<InputState>,
     right: Entity<Right>,
 }
 
@@ -166,12 +167,33 @@ impl Center {
         });
         let headers = cx.new(|_| Vec::new());
         let params = cx.new(|_| Vec::new());
+        let body = cx.new(|cx| {
+            InputState::new(window, cx)
+                .multi_line(true)
+                .placeholder("Enter json here...")
+                .searchable(true)
+                .default_value(
+                    r#"{
+    "name": "Gauss",
+    "age": 6,
+    "address": {
+        "street": "19 Hear Sea Street",
+        "city": "DaLian"
+    },
+    "phones": [
+        "+86 13098767890",
+        "+86 15876567890"
+    ]
+}"#,
+                )
+        });
         cx.new(|_| Self {
             url,
             method,
-            index: 0,
+            index: (0, 0),
             params,
             headers,
+            body,
             right,
         })
     }
@@ -181,10 +203,6 @@ actions!(method, [Copy, Paste, Cut, SearchAll, ToggleCheck]);
 
 impl Render for Center {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // let right = self.right.clone();
-        // let url = self.url.clone();
-        // let method = self.method.clone();
-        // let headers = self.headers.clone();
         div()
             .size_full()
             .p_2()
@@ -233,11 +251,13 @@ impl Render for Center {
                                 }
                             }
                             let encoded = serializer.finish();
-                            if let Ok(encoded) = String::from_utf8(encoded) {
+                            if let Ok(encoded) = String::from_utf8(encoded)
+                                && !encoded.is_empty()
+                            {
                                 url.push('?');
                                 url.push_str(&encoded);
                             }
-                            let headers = self
+                            let mut headers = self
                                 .headers
                                 .clone()
                                 .read(cx)
@@ -250,13 +270,21 @@ impl Render for Center {
                                     format!("    {}: {}\n", name.trim(), value.trim())
                                 })
                                 .collect::<String>();
+                            let body = match self.index.1 {
+                                3 => {
+                                    headers.push_str("Content-Type: application/json\n");
+                                    self.body.read(cx).value().to_string()
+                                }
+                                _ => String::new(),
+                            };
                             move |_, _, cx| {
                                 let right = right.clone();
                                 let url = url.clone();
                                 let method = method.clone();
                                 let headers = headers.clone();
+                                let body = body.clone();
                                 cx.spawn(async move |cx| {
-                                    send(cx, right, url, method, headers).await;
+                                    send(cx, right, url, method, headers, body).await;
                                 })
                                 .detach();
                             }
@@ -267,9 +295,9 @@ impl Render for Center {
                 TabBar::new("request")
                     .w_full()
                     .underline()
-                    .selected_index(self.index)
+                    .selected_index(self.index.0)
                     .on_click(cx.listener(|this, index: &usize, _, cx| {
-                        this.index = *index;
+                        this.index.0 = *index;
                         cx.notify();
                     }))
                     .child(Tab::new().label("Params"))
@@ -277,7 +305,7 @@ impl Render for Center {
                     .child(Tab::new().label("Body"))
                     .child(Tab::new().label("Asserts")),
             )
-            .map(|this| match self.index {
+            .map(|this| match self.index.0 {
                 0 => {
                     let last = self.params.read(cx).last();
                     if last.is_none_or(|(name, value)| {
@@ -322,9 +350,30 @@ impl Render for Center {
                         }),
                     ))
                 }
-                2 => this.child("Body Panel"),
+                2 => this.child(
+                    TabBar::new("body")
+                        .w_full()
+                        .outline()
+                        .pt_2()
+                        .selected_index(self.index.1)
+                        .on_click(cx.listener(|this, index: &usize, _, cx| {
+                            this.index.1 = *index;
+                            cx.notify();
+                        }))
+                        .child(Tab::new().label("none"))
+                        .child(Tab::new().label("form-data"))
+                        .child(Tab::new().label("form-urlencoded"))
+                        .child(Tab::new().label("json")),
+                ),
                 3 => this.child("Asserts Panel"),
                 _ => this.child("unknown tab"),
+            })
+            .map(|this| match self.index.1 {
+                0 => this.child("none"),
+                1 => this.child("form-data"),
+                2 => this.child("form-urlencoded"),
+                3 => this.child(div().size_full().child(Input::new(&self.body).size_full())),
+                _ => this.child("unknown body type"),
             })
     }
 }
@@ -453,12 +502,13 @@ async fn send(
     url: String,
     method: String,
     headers: String,
+    body: String,
 ) {
     let _ = right.update(cx, |right, cx| {
         right.sending = true;
         cx.notify();
     });
-    let task = Runtime::spawn(cx, async { eval(url, method, headers).await });
+    let task = Runtime::spawn(cx, async { eval(url, method, headers, body).await });
     match task {
         Ok(task) => match task.await {
             Ok(Ok(record)) => {
@@ -477,12 +527,18 @@ async fn send(
     }
 }
 
-async fn eval(url: String, method: String, headers: String) -> Result<Option<Record>, String> {
+async fn eval(
+    url: String,
+    method: String,
+    headers: String,
+    body: String,
+) -> Result<Option<Record>, String> {
     let text = format!(
         r#"
 rq request`
     {method} {url}
 {headers}
+{body}
 `[status == 200];
 request->;
 "#
